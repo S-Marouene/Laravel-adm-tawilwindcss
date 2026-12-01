@@ -249,10 +249,22 @@ class TrainingPlannedSession extends Model
         return __('training.type_' . $this->training_type);
     }
 
+    /** Centralized formations keep Ben Arous as their historical default site. */
+    public function isCentralized(): bool
+    {
+        return in_array($this->training_type, TrainingRequest::CENTRALIZED_TYPES, true);
+    }
+
+    /** Place fallback: Ben Arous only for centralized sessions, never for targeted ones. */
+    private function placeFallback(): string
+    {
+        return $this->isCentralized() ? self::defaultPlaceLabel() : '—';
+    }
+
     /** Short localized name of the place where the session is held. */
     public function placeLabel(): string
     {
-        $gov = $this->governorate?->shortName() ?? self::defaultPlaceLabel();
+        $gov = $this->governorate?->shortName() ?? $this->placeFallback();
         $del = $this->placeDelegation?->name;
         return $del ? "{$gov} — {$del}" : $gov;
     }
@@ -263,7 +275,7 @@ class TrainingPlannedSession extends Model
      */
     public function placeName(): string
     {
-        $gov = $this->governorate?->name ?? self::defaultPlaceLabel();
+        $gov = $this->governorate?->name ?? $this->placeFallback();
         $del = $this->placeDelegation?->name;
         return $del ? "{$gov} — {$del}" : $gov;
     }
@@ -294,7 +306,8 @@ class TrainingPlannedSession extends Model
     /** Governorate ID of the place, used by the citizen side to stay locale-safe. */
     public function placeId(): ?int
     {
-        return $this->governorate_id ?? Governorate::benArousId();
+        return $this->governorate_id
+            ?? ($this->isCentralized() ? Governorate::benArousId() : null);
     }
 
     /** Fallback place used before an administrator picks another governorate. */

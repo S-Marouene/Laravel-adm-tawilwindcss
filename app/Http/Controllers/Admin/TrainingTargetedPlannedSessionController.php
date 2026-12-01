@@ -34,7 +34,6 @@ class TrainingTargetedPlannedSessionController extends Controller
             'governorates'         => Governorate::with('delegations')->orderBy('id')->get(),
             'governoratesForSelect'=> Governorate::forSelect(),
             'delegationsMap'       => Governorate::delegationsMap(),
-            'defaultGovernorateId' => Governorate::benArousId(),
             'trainingTypes'        => $this->targetedTypes(),
         ]);
     }
@@ -49,9 +48,10 @@ class TrainingTargetedPlannedSessionController extends Controller
         $data = $this->normalizeDates($validated);
         $data['created_by'] = auth()->id();
         $data['status'] = $data['status'] ?? TrainingPlannedSession::STATUS_PLANNED;
-        $data['governorate_id'] = $data['governorate_id'] ?? Governorate::benArousId();
+        // Targeted sessions have no implicit place: the admin/manager chooses it.
+        $data['governorate_id'] = $data['governorate_id'] ?? null;
         $data['is_active'] = $request->has('is_active') ? $request->boolean('is_active') : true;
-        $data['place_delegation_id'] = $data['place_delegation_id'] ?: null;
+        $data['place_delegation_id'] = ! empty($data['place_delegation_id']) ? $data['place_delegation_id'] : null;
         $this->assertPlaceDelegation($data['governorate_id'], $data['place_delegation_id']);
 
         DB::transaction(function () use ($data, $targets) {
@@ -75,7 +75,6 @@ class TrainingTargetedPlannedSessionController extends Controller
             'governorates'         => Governorate::with('delegations')->orderBy('id')->get(),
             'governoratesForSelect'=> Governorate::forSelect(),
             'delegationsMap'       => Governorate::delegationsMap(),
-            'defaultGovernorateId' => Governorate::benArousId(),
             'trainingTypes'        => $this->targetedTypes(),
         ]);
     }
@@ -89,8 +88,8 @@ class TrainingTargetedPlannedSessionController extends Controller
         $validated = $this->validated($request);
         $targets = $this->validatedTargets($request);
         $data = $this->normalizeDates($validated);
-        $data['governorate_id'] = $data['governorate_id'] ?? Governorate::benArousId();
-        $data['place_delegation_id'] = $data['place_delegation_id'] ?: null;
+        $data['governorate_id'] = $data['governorate_id'] ?? null;
+        $data['place_delegation_id'] = ! empty($data['place_delegation_id']) ? $data['place_delegation_id'] : null;
         $this->assertPlaceDelegation($data['governorate_id'], $data['place_delegation_id']);
         $data['is_active'] = $request->has('is_active') ? $request->boolean('is_active') : $plannedSession->is_active;
 
@@ -162,7 +161,8 @@ class TrainingTargetedPlannedSessionController extends Controller
     private function assertPlaceDelegation($governorateId, $delegationId): void
     {
         if (! $delegationId) return;
-        $ok = Delegation::where('id', $delegationId)->where('governorate_id', $governorateId)->exists();
+        $ok = $governorateId
+            && Delegation::where('id', $delegationId)->where('governorate_id', $governorateId)->exists();
         if (! $ok) throw ValidationException::withMessages(['place_delegation_id' => __('training.planned_target_invalid')]);
     }
 
@@ -171,7 +171,7 @@ class TrainingTargetedPlannedSessionController extends Controller
         $types = implode(',', $this->targetedTypes());
         return $request->validate([
             'training_type'       => ['required', 'string', 'in:' . $types],
-            'governorate_id'      => ['nullable', 'integer', 'exists:governorates,id'],
+            'governorate_id'      => ['required', 'integer', 'exists:governorates,id'],
             'place_delegation_id' => ['nullable', 'integer', 'exists:delegations,id'],
             'starts_at'           => ['required', 'date'],
             'ends_at'             => ['nullable', 'date', 'after_or_equal:starts_at'],

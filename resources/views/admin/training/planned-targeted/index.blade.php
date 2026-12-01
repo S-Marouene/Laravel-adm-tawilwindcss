@@ -31,10 +31,11 @@
             </select>
         </div>
         <div>
-            <label class="block text-xs font-bold uppercase text-secondary mb-1">{{ __('training.planned_place') }}</label>
-            <select name="governorate_id" id="planned-place-gov" class="block w-full px-3 py-2 text-sm bg-surface-container-lowest dark:bg-gray-900/50 border border-surface-dim dark:border-gray-600 rounded-xl">
+            <label class="block text-xs font-bold uppercase text-secondary mb-1">{{ __('training.planned_place') }} <span class="text-red-500">*</span></label>
+            <select name="governorate_id" id="planned-place-gov" required class="block w-full px-3 py-2 text-sm bg-surface-container-lowest dark:bg-gray-900/50 border border-surface-dim dark:border-gray-600 rounded-xl">
+                <option value="">{{ __('admin.select_governorate') }}</option>
                 @foreach ($governoratesForSelect as $id => $name)
-                    <option value="{{ $id }}" @selected((int)$id === $defaultGovernorateId)>{{ $name }}</option>
+                    <option value="{{ $id }}">{{ $name }}</option>
                 @endforeach
             </select>
         </div>

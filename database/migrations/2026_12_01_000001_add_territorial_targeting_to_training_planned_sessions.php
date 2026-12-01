@@ -18,9 +18,10 @@ return new class extends Migration
         if (! Schema::hasTable('training_planned_session_targets')) {
             Schema::create('training_planned_session_targets', function (Blueprint $table) {
                 $table->id();
-                $table->foreignId('training_planned_session_id')
-                    ->constrained('training_planned_sessions')
-                    ->cascadeOnDelete();
+                // Explicit name: the auto-generated one exceeds MySQL's 64-char limit.
+                $table->unsignedBigInteger('training_planned_session_id');
+                $table->foreign('training_planned_session_id', 'tps_targets_session_foreign')
+                    ->references('id')->on('training_planned_sessions')->cascadeOnDelete();
                 $table->unsignedTinyInteger('governorate_id');
                 $table->unsignedBigInteger('delegation_id')->nullable();
                 $table->timestamps();

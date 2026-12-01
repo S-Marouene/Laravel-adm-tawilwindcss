@@ -507,6 +507,40 @@ test('the create form counts and lists every person of a company wait-list reque
         ->assertSee('value="' . $request->id . '"', false);
 });
 
+test('a targeted planned session requires a place chosen by the manager', function () {
+    $centrale    = trainingStaff('centrale', $this->trainingService);
+    $governorate = benArousGovernorate();
+
+    // No Ben Arous fallback: the governorate must be selected explicitly.
+    $this->actingAs($centrale)->post(route('admin.training.targeted.store'), [
+        'training_type' => 'first_aid',
+        'starts_at'     => '2027-01-15',
+    ])->assertSessionHasErrors('governorate_id');
+
+    expect(TrainingPlannedSession::count())->toBe(0);
+
+    $this->actingAs($centrale)->post(route('admin.training.targeted.store'), [
+        'training_type'  => 'first_aid',
+        'governorate_id' => $governorate->id,
+        'starts_at'      => '2027-01-15',
+    ])->assertRedirect(route('admin.training.targeted.index'));
+
+    $session = TrainingPlannedSession::firstOrFail();
+
+    expect($session->governorate_id)->toBe($governorate->id)
+        ->and($session->placeName())->toBe('Direction régionale de Ben Arous');
+});
+
+test('a targeted session without a place never falls back to Ben Arous', function () {
+    $session = TrainingPlannedSession::create([
+        'training_type' => 'first_aid',
+        'starts_at'     => '2027-01-15',
+    ]);
+
+    expect($session->placeName())->toBe('—')
+        ->and($session->placeId())->toBeNull();
+});
+
 test('sessions are grouped by formation type in collapsible sections', function () {
     $centrale = trainingStaff('centrale', $this->trainingService);
 
