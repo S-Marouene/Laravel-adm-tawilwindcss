@@ -155,9 +155,9 @@
                                 @error('training_type')<p class="text-xs text-red-600" role="alert">{{ $message }}</p>@enderror
                             </div>
 
-                            {{-- Centralized formations (prévention 1/2) — centrale + session picker --}}
+                            {{-- Planned session picker (all types). Centralized hint shown only for centralized types. --}}
                             <div id="centralized-box" class="hidden space-y-4 rounded border border-primary/30 bg-primary/5 p-4 dark:border-primary/40 dark:bg-primary/10">
-                                <div class="flex items-start gap-3">
+                                <div data-centralized-hint class="flex items-start gap-3">
                                     <span class="material-symbols-outlined text-primary text-[20px] mt-px shrink-0" aria-hidden="true">hub</span>
                                     <div class="min-w-0 flex-1">
                                         <p class="text-xs font-bold text-primary uppercase tracking-wider mb-1">{{ __('training.centralized_title') }}</p>
@@ -165,7 +165,6 @@
                                     </div>
                                 </div>
 
-                                {{-- Planned sessions of the selected type --}}
                                 <div id="planned-sessions-list" class="space-y-2"></div>
 
                                 {{-- Explicit choice: none of the planned dates --}}
@@ -352,15 +351,42 @@
             otherHint.classList.toggle('hidden', !otherRadio.checked);
         }
 
+        function sessionMatchesTerritory(s) {
+            var govId = govHidden ? String(govHidden.value || '') : '';
+            var delId = delHidden ? String(delHidden.value || '') : '';
+            var targets = s.targets || [];
+            if (!targets.length) return true;
+            if (!govId) return false;
+            return targets.some(function (t) {
+                var tg = String(t.governorate_id || '');
+                var td = (t.delegation_id === null || t.delegation_id === undefined) ? '' : String(t.delegation_id);
+                if (tg !== govId) return false;
+                return td === '' || (delId && td === delId);
+            });
+        }
+
         function buildSessionRadios(type) {
             if (!sessList) return;
+            var currentlyChecked = '';
+            var checkedInput = sessList.querySelector('input[name="planned_session_id"]:checked');
+            if (checkedInput) currentlyChecked = String(checkedInput.value);
+
             sessList.innerHTML = '';
             waitBox.classList.add('hidden');
             if (otherBox) otherBox.classList.add('hidden');
             if (otherHint) otherHint.classList.add('hidden');
-            var list = (PLANNED && PLANNED[type]) || [];
+
+            var isCentralized = CENTRALIZED.indexOf(type) !== -1;
+            var keep = currentlyChecked || String(initialSession || '');
+            var raw = (PLANNED && PLANNED[type]) || [];
+            var list = raw.filter(function (s) {
+                if (String(s.id) === keep) return true;
+                if (isCentralized) return true; // centralized: no territory targeting
+                return sessionMatchesTerritory(s);
+            });
+
             if (!list.length) {
-                // No programmed session: implicit waiting list, no radio shown.
+                // No admissible programmed session: implicit waiting list, no radio shown.
                 if (otherRadio) otherRadio.checked = false;
                 waitBox.classList.remove('hidden');
                 return;
@@ -440,23 +466,31 @@
             var type = typeSelect.value;
             var isCentralized = CENTRALIZED.indexOf(type) !== -1;
 
-            // Region contact-point hint (full width)
+            // Region contact-point hint is centralized-only
             if (regionV) regionV.classList.toggle('hidden', !isCentralized);
 
-            // Centralized hint + session picker
-            if (centBox) centBox.classList.toggle('hidden', !isCentralized);
-            if (isCentralized) {
-                buildSessionRadios(type);
-            } else {
-                // Discard any hidden selection so it is not posted with a
-                // different training type.
-                if (sessList) sessList.innerHTML = '';
-                if (otherRadio) otherRadio.checked = false;
-                if (otherBox) otherBox.classList.add('hidden');
-                if (otherHint) otherHint.classList.add('hidden');
-            }
+            // Session picker shown for all types; centralized hint text only for centralized
+            if (centBox) centBox.classList.remove('hidden');
+            var centHint = centBox ? centBox.querySelector('[data-centralized-hint]') : null;
+            if (centHint) centHint.classList.toggle('hidden', !isCentralized);
+            buildSessionRadios(type);
         }
         if (typeSelect) typeSelect.addEventListener('change', handleTypeChange);
+
+        // Rebuild non-centralized session list when territory changes
+        var _origLoadDel = loadDel;
+        loadDel = function(gId) { _origLoadDel(gId); if (typeSelect) buildSessionRadios(typeSelect.value); };
+        var _origRenderDel = renderDel;
+        renderDel = function(f) {
+            var items=f?delItems.filter(function(i){return i.name.toLowerCase().includes(f.toLowerCase());}):delItems;
+            renderList(delList,items,delHidden.value,function(item){
+                delHidden.value=item.id;delTrigLbl.textContent=item.name;delTrigLbl.classList.remove('text-outline','dark:text-gray-500');
+                closePanel(delPanel,delChevron,function(v){delOpen=v;});
+                syncFormationAvailability();
+                if (typeSelect) buildSessionRadios(typeSelect.value);
+            });
+        };
+
         handleTypeChange();
 
         /* ── Submit lock ── */

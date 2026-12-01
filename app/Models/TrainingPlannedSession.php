@@ -33,6 +33,7 @@ class TrainingPlannedSession extends Model
     protected $fillable = [
         'training_type',
         'governorate_id',
+        'place_delegation_id',
         'starts_at',
         'ends_at',
         'capacity',
@@ -43,11 +44,12 @@ class TrainingPlannedSession extends Model
     ];
 
     protected $casts = [
-        'starts_at'     => 'datetime',
-        'ends_at'       => 'datetime',
-        'capacity'      => 'integer',
-        'is_active'     => 'boolean',
-        'governorate_id' => 'integer',
+        'starts_at'           => 'datetime',
+        'ends_at'             => 'datetime',
+        'capacity'            => 'integer',
+        'is_active'           => 'boolean',
+        'governorate_id'      => 'integer',
+        'place_delegation_id' => 'integer',
     ];
 
     protected $attributes = [
@@ -67,6 +69,17 @@ class TrainingPlannedSession extends Model
     public function governorate(): BelongsTo
     {
         return $this->belongsTo(Governorate::class);
+    }
+
+    public function placeDelegation(): BelongsTo
+    {
+        return $this->belongsTo(Delegation::class, 'place_delegation_id');
+    }
+
+    /** Territorial targeting for non-centralized planned formations. */
+    public function targets(): HasMany
+    {
+        return $this->hasMany(TrainingPlannedSessionTarget::class, 'training_planned_session_id');
     }
 
     public function requests(): HasMany
@@ -106,6 +119,26 @@ class TrainingPlannedSession extends Model
     public function scopeForCentralizedTypes(Builder $query): Builder
     {
         return $query->whereIn('training_type', TrainingRequest::CENTRALIZED_TYPES);
+    }
+
+    public function scopeForTargetedTypes(Builder $query): Builder
+    {
+        return $query->whereNotIn('training_type', TrainingRequest::CENTRALIZED_TYPES);
+    }
+
+    /** Visible to requester territory. No targets = global (backward-compatible). */
+    public function scopeVisibleTo(Builder $query, ?int $governorateId, ?int $delegationId): Builder
+    {
+        if (! $governorateId) return $query;
+        return $query->where(function (Builder $q) use ($governorateId, $delegationId) {
+            $q->whereDoesntHave('targets')
+                ->orWhereHas('targets', function (Builder $t) use ($governorateId, $delegationId) {
+                    $t->where(function (Builder $m) use ($governorateId, $delegationId) {
+                        $m->where('governorate_id', $governorateId)->whereNull('delegation_id');
+                        if ($delegationId) $m->orWhere('delegation_id', $delegationId);
+                    });
+                });
+        });
     }
 
     // -----------------------------------------------------------------------
@@ -219,7 +252,9 @@ class TrainingPlannedSession extends Model
     /** Short localized name of the place where the session is held. */
     public function placeLabel(): string
     {
-        return $this->governorate?->shortName() ?? self::defaultPlaceLabel();
+        $gov = $this->governorate?->shortName() ?? self::defaultPlaceLabel();
+        $del = $this->placeDelegation?->name;
+        return $del ? "{$gov} — {$del}" : $gov;
     }
 
     /**
@@ -228,7 +263,32 @@ class TrainingPlannedSession extends Model
      */
     public function placeName(): string
     {
-        return $this->governorate?->name ?? self::defaultPlaceLabel();
+        $gov = $this->governorate?->name ?? self::defaultPlaceLabel();
+        $del = $this->placeDelegation?->name;
+        return $del ? "{$gov} — {$del}" : $gov;
+    }
+
+    public function hasTargets(): bool
+    {
+        return $this->relationLoaded('targets') ? $this->targets->isNotEmpty() : $this->targets()->exists();
+    }
+
+    public function matchesTerritory(?int $governorateId, ?int $delegationId): bool
+    {
+        if (! $this->hasTargets()) return true;
+        if (! $governorateId) return false;
+        $targets = $this->relationLoaded('targets') ? $this->targets : $this->targets()->get();
+        return $targets->contains(function (TrainingPlannedSessionTarget $t) use ($governorateId, $delegationId) {
+            if ((int) $t->governorate_id !== (int) $governorateId) return false;
+            return $t->delegation_id === null || ($delegationId && (int) $t->delegation_id === (int) $delegationId);
+        });
+    }
+
+    /** @return array<int, string> */
+    public function targetLabels(): array
+    {
+        $targets = $this->relationLoaded('targets') ? $this->targets : $this->targets()->with(['governorate', 'delegation'])->get();
+        return $targets->map(fn (TrainingPlannedSessionTarget $t) => $t->label())->values()->all();
     }
 
     /** Governorate ID of the place, used by the citizen side to stay locale-safe. */

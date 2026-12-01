@@ -24,6 +24,7 @@ use App\Http\Controllers\Admin\BuildingWorksDeclarationController as AdminBuildi
 use App\Http\Controllers\Admin\SpecialInterventionController as AdminSpecialInterventionController;
 use App\Http\Controllers\Admin\TrainingController as AdminTrainingController;
 use App\Http\Controllers\Admin\TrainingPlannedSessionController as AdminTrainingPlannedSessionController;
+use App\Http\Controllers\Admin\TrainingTargetedPlannedSessionController as AdminTrainingTargetedPlannedSessionController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified', 'admin'])->group(function () {
@@ -200,6 +201,15 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified', 'admin']
         Route::put('/{plannedSession}', [AdminTrainingPlannedSessionController::class, 'update'])->name('update');
         Route::delete('/{plannedSession}', [AdminTrainingPlannedSessionController::class, 'destroy'])->name('destroy');
         Route::post('/assign', [AdminTrainingPlannedSessionController::class, 'assign'])->name('assign');
+    });
+
+    // Targeted planned formations (non-centralized) — territorial targeting
+    Route::prefix('training/targeted')->name('training.targeted.')->group(function () {
+        Route::get('/', [AdminTrainingTargetedPlannedSessionController::class, 'index'])->name('index');
+        Route::post('/', [AdminTrainingTargetedPlannedSessionController::class, 'store'])->name('store');
+        Route::get('/{plannedSession}/edit', [AdminTrainingTargetedPlannedSessionController::class, 'edit'])->name('edit');
+        Route::put('/{plannedSession}', [AdminTrainingTargetedPlannedSessionController::class, 'update'])->name('update');
+        Route::delete('/{plannedSession}', [AdminTrainingTargetedPlannedSessionController::class, 'destroy'])->name('destroy');
     });
 
     Route::post('training/{trainingRequest}/advance', [AdminTrainingController::class, 'advance'])->name('training.advance');

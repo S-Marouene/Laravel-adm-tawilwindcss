@@ -474,14 +474,15 @@ class TrainingController extends Controller
     private function delegations(): array  { return Governorate::delegationsMap(); }
 
     /**
-     * Selectable centralized sessions grouped by training_type,
-     * shaped for the step-1 view: type => [ [id, starts_at, ends_at, place_label], ... ]
+     * Selectable planned sessions grouped by training_type.
+     * Centralized types: global (existing behavior).
+     * Non-centralized types: territorial targeting applies; filtered client-side
+     * by governorate/delegation, but we include targets for JS filtering.
      */
     private function plannedSessionsForSelect(?TrainingRequest $tr = null): array
     {
-        $query = TrainingPlannedSession::forCentralizedTypes()
-            ->selectable()
-            ->with('governorate')
+        $query = TrainingPlannedSession::selectable()
+            ->with(['governorate', 'placeDelegation', 'targets'])
             ->orderBy('starts_at');
 
         $grouped = [];
@@ -489,9 +490,8 @@ class TrainingController extends Controller
             $grouped[$s->training_type][] = $this->plannedSessionPayload($s);
         });
 
-        // When editing, always keep the currently chosen session in the list
         if ($tr && $tr->planned_session_id) {
-            $chosen = $tr->plannedSession;
+            $chosen = $tr->plannedSession?->loadMissing(['governorate', 'placeDelegation', 'targets']);
             if ($chosen && ! in_array($chosen->id, array_column($grouped[$chosen->training_type] ?? [], 'id'))) {
                 $grouped[$chosen->training_type][] = $this->plannedSessionPayload($chosen);
             }
@@ -500,19 +500,15 @@ class TrainingController extends Controller
         return $grouped;
     }
 
-    /**
-     * Shape one planned session for the citizen picker. The governorate ID is
-     * passed alongside the already-translated labels so the place can always
-     * be resolved through the language dictionaries on the client side.
-     *
-     * @return array<string, mixed>
-     */
+    /** @return array<string, mixed> */
     private function plannedSessionPayload(TrainingPlannedSession $session): array
     {
+        $targets = $session->relationLoaded('targets') ? $session->targets : $session->targets()->get();
         return [
             'id'                  => $session->id,
             'training_type'       => $session->training_type,
             'training_type_label' => $session->typeLabel(),
+            'is_centralized'      => in_array($session->training_type, TrainingRequest::CENTRALIZED_TYPES, true),
             'governorate_id'      => $session->placeId(),
             'starts_at'           => $session->starts_at->format('Y-m-d'),
             'ends_at'             => $session->ends_at?->format('Y-m-d'),
@@ -520,6 +516,10 @@ class TrainingController extends Controller
                 . ($session->ends_at ? ' — ' . $session->ends_at->format('d/m/Y') : ''),
             'place_label'         => $session->placeLabel(),
             'place_name'          => $session->placeName(),
+            'targets'             => $targets->map(fn ($t) => [
+                'governorate_id' => (int) $t->governorate_id,
+                'delegation_id'  => $t->delegation_id ? (int) $t->delegation_id : null,
+            ])->values()->all(),
         ];
     }
 
@@ -535,15 +535,22 @@ class TrainingController extends Controller
             'planned_session_id' => [
                 'nullable',
                 function (string $attribute, mixed $value, \Closure $fail) {
-                    // "None of these dates" — deliberately left unassigned so
-                    // the request stays on the waiting list.
                     if ($value === TrainingRequest::PLANNED_SESSION_OTHER) return;
                     if (! is_scalar($value)) { $fail(__('training.planned_session_invalid')); return; }
 
-                    $session = TrainingPlannedSession::find($value);
+                    $session = TrainingPlannedSession::with('targets')->find($value);
                     if (! $session) { $fail(__('training.planned_session_invalid')); return; }
                     if ($session->training_type !== request()->input('training_type')) { $fail(__('training.planned_session_type_mismatch')); return; }
                     if (! $session->isSelectable()) { $fail(__('training.planned_session_unavailable')); return; }
+
+                    // Territorial targeting applies only to non-centralized planned formations.
+                    if (! in_array($session->training_type, TrainingRequest::CENTRALIZED_TYPES, true)) {
+                        $govId = request()->integer('governorate_id');
+                        $delId = request()->integer('delegation_id') ?: null;
+                        if ($govId && ! $session->matchesTerritory($govId, $delId)) {
+                            $fail(__('training.planned_session_target_mismatch'));
+                        }
+                    }
                 },
             ],
         ];
@@ -553,12 +560,10 @@ class TrainingController extends Controller
     {
         $type = $validated['training_type'];
 
-        // Only centralized formations are linked to a planned session.
-        // The "other date" choice means: no session yet → waiting list.
+        // Planned session selection is supported for all training types.
+        // "Other date" means: no session yet → waiting list / comment flow.
         $chosenSession = $validated['planned_session_id'] ?? null;
-        $plannedSessionId = in_array($type, TrainingRequest::CENTRALIZED_TYPES, true)
-            && $chosenSession !== null
-            && $chosenSession !== TrainingRequest::PLANNED_SESSION_OTHER
+        $plannedSessionId = $chosenSession !== null && $chosenSession !== TrainingRequest::PLANNED_SESSION_OTHER
             ? (int) $chosenSession
             : null;
 
