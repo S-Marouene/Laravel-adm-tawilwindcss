@@ -1,115 +1,133 @@
-<x-app-layout>
-    <x-slot name="header">
-        <div class="flex items-center justify-between gap-4">
-            <div>
-                <h2 class="text-xl font-bold text-on-surface dark:text-gray-100">{{ __('training.index_title') }}</h2>
-                <p class="mt-0.5 text-sm text-secondary dark:text-gray-400">{{ __('training.index_subtitle') }}</p>
-            </div>
-            @can(\App\Models\TrainingPlannedSession::PERM_VIEW)
-            <a href="{{ route('admin.training.planned.index') }}" class="admin-add-button px-4 py-2 text-sm whitespace-nowrap">
-                <span class="material-symbols-outlined text-[16px] mr-1 align-middle" aria-hidden="true">event_available</span>
-                {{ __('training.planned_title') }}
-            </a>
-            @endcan
-        </div>
-    </x-slot>
+@extends('admin.layouts.admin')
+@section('title', __('training.index_title'))
 
-    <div class="py-8 sm:py-12">
-        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+@section('content')
+<div class="mb-6 flex items-center justify-between">
+    <div>
+        <h1 class="text-2xl font-bold text-on-surface dark:text-gray-100">{{ __('training.index_title') }}</h1>
+        <p class="text-sm text-secondary dark:text-gray-400 mt-1">{{ __('training.index_subtitle') }}</p>
+    </div>
+    @can(\App\Models\TrainingPlannedSession::PERM_VIEW)
+    <a href="{{ route('admin.training.planned.index') }}" class="px-4 py-2 text-sm font-semibold bg-gov-600 text-white rounded-xl hover:bg-gov-700 whitespace-nowrap">
+        <span class="material-symbols-outlined text-sm mr-1 align-middle" aria-hidden="true">event_available</span>
+        {{ __('training.planned_title') }}
+    </a>
+    @endcan
+</div>
 
-            {{-- Filters --}}
-            <form method="GET" class="mb-6 flex flex-col sm:flex-row gap-3 items-end">
-                <div class="relative flex-1 sm:w-80">
-                    <span class="absolute inset-y-0 start-0 ps-3 flex items-center pointer-events-none text-outline"><span class="material-symbols-outlined text-[16px]">search</span></span>
-                    <input type="search" name="q" value="{{ request('q') }}" placeholder="{{ __('training.idx_search') }}"
-                           class="block w-full pl-9 pr-3.5 py-2.5 text-body-md text-on-surface placeholder:text-secondary/70 bg-surface-container-lowest border border-surface-dim rounded hover:border-surface-container-highest focus:ring-0 focus:border-primary focus:outline-none transition-colors">
-                </div>
-                <div class="relative flex-1 sm:w-64">
-                    <span class="absolute inset-y-0 start-0 ps-3 flex items-center pointer-events-none text-outline"><span class="material-symbols-outlined text-[16px]">flag</span></span>
-                    <select name="status" class="block w-full pl-9 pr-3.5 py-2.5 text-body-sm text-on-surface bg-surface-container-lowest border border-surface-dim rounded focus:ring-0 focus:border-primary focus:outline-none transition-colors">
-                        <option value="">{{ __('training.idx_all_statuses') }}</option>
-                        @foreach (['completed','under_consultation','needs_correction','payment_pending','payment_confirmed','scheduled','in_progress','passed','failed','served','cancelled'] as $s)
-                            <option value="{{ $s }}" {{ request('status') === $s ? 'selected' : '' }}>{{ __('training.status_' . $s) }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <button type="submit" class="inline-flex items-center gap-2 bg-primary hover:bg-primary-container text-on-primary px-4 py-2.5 text-xs font-bold rounded shadow-sm transition-colors">
-                    <span class="material-symbols-outlined text-base">search</span>{{ __('training.idx_search') }}
-                </button>
-                <a href="{{ route('admin.training.index') }}" class="inline-flex items-center gap-2 text-xs font-semibold text-secondary hover:text-on-surface transition-colors">
-                    <span class="material-symbols-outlined text-base">refresh</span>{{ __('training.idx_reset') }}
-                </a>
-            </form>
+{{-- Filtres --}}
+<form method="GET" class="mb-5 flex flex-wrap gap-3">
+    <input type="search" name="q" value="{{ request('q') }}"
+        placeholder="{{ __('training.idx_search') }}"
+        class="flex-1 min-w-48 px-4 py-2 text-sm bg-surface-container-lowest dark:bg-gray-900/50 border border-surface-dim dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-gov-500/30 focus:border-gov-500 dark:text-gray-100">
+    <select name="status" class="px-4 py-2 text-sm bg-surface-container-lowest dark:bg-gray-900/50 border border-surface-dim dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-gov-500/30 focus:border-gov-500 dark:text-gray-100">
+        <option value="">{{ __('training.idx_all_statuses') }}</option>
+        @foreach (['completed','under_consultation','needs_correction','payment_pending','payment_confirmed','scheduled','in_progress','passed','failed','served','cancelled'] as $s)
+            <option value="{{ $s }}" {{ request('status') === $s ? 'selected' : '' }}>{{ __('training.status_' . $s) }}</option>
+        @endforeach
+    </select>
+    <button type="submit" class="px-4 py-2 text-sm font-semibold bg-gov-600 text-white rounded-xl hover:bg-gov-700">{{ __('training.idx_search') }}</button>
+    @if(request('q') || request('status'))
+        <a href="{{ route('admin.training.index') }}" class="px-4 py-2 text-sm font-semibold border border-surface-dim dark:border-gray-600 rounded-xl text-secondary dark:text-gray-300 hover:bg-surface-container dark:hover:bg-gray-700">{{ __('training.idx_reset') }}</a>
+    @endif
+</form>
 
-            {{-- Table --}}
-            <div class="overflow-x-auto rounded-lg border border-surface-dim dark:border-gray-700">
-                <table class="min-w-full divide-y divide-surface-dim dark:divide-gray-700">
-                    <thead class="bg-surface-container-low dark:bg-gray-900/40">
-                        <tr>
-                            <th class="px-6 py-3 text-left text-xs font-bold uppercase tracking-wider text-secondary">{{ __('training.idx_submitted') }}</th>
-                            <th class="px-6 py-3 text-left text-xs font-bold uppercase tracking-wider text-secondary">{{ __('training.idx_applicant') }}</th>
-                            <th class="px-6 py-3 text-left text-xs font-bold uppercase tracking-wider text-secondary">{{ __('training.idx_type') }}</th>
-                            <th class="px-6 py-3 text-left text-xs font-bold uppercase tracking-wider text-secondary">{{ __('training.idx_location') }}</th>
-                            <th class="px-6 py-3 text-left text-xs font-bold uppercase tracking-wider text-secondary">{{ __('training.idx_status') }}</th>
-                            <th class="px-6 py-3 text-right text-xs font-bold uppercase tracking-wider text-secondary">{{ __('training.idx_actions') }}</th>
-                        </tr>
-                    </thead>
-                    <tbody class="bg-surface-container-lowest divide-y divide-surface-dim dark:bg-gray-900/20 dark:divide-gray-700/50">
-                        @forelse ($requests as $tr)
-                        <tr class="hover:bg-surface-container/40 transition-colors">
-                            <td class="px-6 py-4 whitespace-nowrap">
-                                <div class="text-sm font-medium text-on-surface">{{ $tr->created_at->format('d/m/Y H:i') }}</div>
-                                <div class="text-xs text-secondary num-ltr" dir="ltr">{{ $tr->reference ?: '#' . $tr->id }}</div>
-                            </td>
-                            <td class="px-6 py-4">
-                                <div class="text-sm font-medium text-on-surface">{{ $tr->nom_prenom }}</div>
-                                <div class="text-xs text-secondary">{{ $tr->cin }}</div>
-                                <div class="text-xs text-secondary">{{ $tr->phone }}</div>
-                            </td>
-                            <td class="px-6 py-4">
-                                <div class="text-sm text-on-surface">{{ $tr->training_type ? __('training.type_' . $tr->training_type) : '—' }}</div>
-                                <div class="text-xs text-secondary">{{ $tr->training_kind ? __('training.kind_' . $tr->training_kind) : '—' }}</div>
-                            </td>
-                            <td class="px-6 py-4">
-                                <div class="text-sm text-on-surface">{{ $tr->governorate?->name ?? '—' }}</div>
-                                <div class="text-xs text-secondary">{{ $tr->delegation?->name ?? '—' }}</div>
-                            </td>
-                            <td class="px-6 py-4">
-                                @php
-                                    $sCls = match($tr->status) {
-                                        'needs_correction'   => 'bg-red-100 text-red-700',
-                                        'under_consultation' => 'bg-purple-100 text-purple-700',
-                                        'payment_pending'    => 'bg-orange-100 text-orange-700',
-                                        'payment_confirmed'  => 'bg-blue-100 text-blue-700',
-                                        'scheduled'          => 'bg-indigo-100 text-indigo-700',
-                                        'in_progress'        => 'bg-sky-100 text-sky-700',
-                                        'passed'             => 'bg-emerald-100 text-emerald-700',
-                                        'failed'             => 'bg-red-100 text-red-700',
-                                        'served'             => 'bg-teal-100 text-teal-700',
-                                        'cancelled'          => 'bg-surface-container text-secondary',
-                                        default              => 'bg-blue-100 text-blue-700',
-                                    };
-                                @endphp
-                                <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $sCls }}">
-                                    {{ __('training.status_' . str_replace('-', '_', $tr->status)) }}
-                                </span>
-                            </td>
-                            <td class="px-6 py-4 text-right">
-                                <a href="{{ route('admin.training.show', $tr) }}" class="w-7 h-7 rounded bg-surface-container-low hover:bg-surface-container text-on-surface flex items-center justify-center shrink-0 transition-colors ms-auto" title="{{ __('training.view_details') }}">
-                                    <span class="material-symbols-outlined text-[14px]">visibility</span>
-                                </a>
-                            </td>
-                        </tr>
-                        @empty
-                        <tr>
-                            <td colspan="6" class="px-6 py-12 text-center text-secondary text-sm">{{ __('training.no_requests') }}</td>
-                        </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
+<div class="admin-table-card">
+    <div class="overflow-x-auto">
+        <table class="w-full">
+            <thead>
+                <tr>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-secondary dark:text-gray-400 uppercase tracking-wider">{{ __('training.idx_applicant') }}</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-secondary dark:text-gray-400 uppercase tracking-wider">{{ __('training.idx_type') }}</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-secondary dark:text-gray-400 uppercase tracking-wider">{{ __('training.idx_location') }}</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-secondary dark:text-gray-400 uppercase tracking-wider">{{ __('training.idx_status') }}</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-secondary dark:text-gray-400 uppercase tracking-wider">{{ __('training.idx_submitted') }}</th>
+                    <th class="px-6 py-3 text-right text-xs font-medium text-secondary dark:text-gray-400 uppercase tracking-wider">{{ __('training.idx_actions') }}</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                @forelse ($requests as $tr)
+                @php
+                    $badgeConfig = match($tr->status) {
+                        'needs_correction'   => ['dot' => 'bg-amber-500',   'text' => __('training.status_needs_correction'),   'cls' => 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'],
+                        'under_consultation' => ['dot' => 'bg-purple-500',  'text' => __('training.status_under_consultation'),  'cls' => 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300'],
+                        'payment_pending'    => ['dot' => 'bg-orange-500',  'text' => __('training.status_payment_pending'),    'cls' => 'bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300'],
+                        'payment_confirmed'  => ['dot' => 'bg-blue-500',    'text' => __('training.status_payment_confirmed'),  'cls' => 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300'],
+                        'scheduled'          => ['dot' => 'bg-indigo-500',  'text' => __('training.status_scheduled'),          'cls' => 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300'],
+                        'in_progress'        => ['dot' => 'bg-sky-500',     'text' => __('training.status_in_progress'),        'cls' => 'bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300'],
+                        'passed'             => ['dot' => 'bg-emerald-500', 'text' => __('training.status_passed'),             'cls' => 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'],
+                        'failed'             => ['dot' => 'bg-red-500',     'text' => __('training.status_failed'),             'cls' => 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300'],
+                        'served'             => ['dot' => 'bg-teal-500',    'text' => __('training.status_served'),             'cls' => 'bg-teal-100 text-teal-700 dark:bg-teal-900/40 dark:text-teal-300'],
+                        'cancelled'          => ['dot' => 'bg-gray-400',    'text' => __('training.status_cancelled'),          'cls' => 'bg-surface-container text-secondary dark:bg-gray-700 dark:text-gray-400'],
+                        default              => ['dot' => 'bg-blue-500',    'text' => __('training.status_completed'),          'cls' => 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300'],
+                    };
 
+                    // Certificate / payment small chips
+                    $hasCert = $tr->hasCertificate();
+                    $certCls = $hasCert ? 'bg-emerald-500' : 'bg-gray-400';
+                    $certIcon = $hasCert ? 'workspace_premium' : 'lock';
+                    $isPaid = $tr->isPaid();
+                    $paidCls = $isPaid ? 'bg-emerald-500' : 'bg-amber-500';
+                    $paidIcon = $isPaid ? 'check_circle' : 'hourglass_top';
+                @endphp
+                <tr class="hover:bg-surface-container dark:hover:bg-gray-700/30 transition-colors">
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <div>
+                            <p class="text-sm font-semibold text-on-surface dark:text-gray-100">{{ $tr->nom_prenom }}</p>
+                            <p class="text-xs text-secondary dark:text-gray-400">{{ $tr->user?->email ?? '—' }}</p>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-secondary dark:text-gray-400">
+                        {{ $tr->training_type ? __('training.type_' . $tr->training_type) : '—' }}
+                        <br><span class="text-xs text-outline dark:text-gray-500">{{ $tr->training_kind ? __('training.kind_' . $tr->training_kind) : '—' }}</span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-secondary dark:text-gray-400">
+                        {{ $tr->governorate?->name ?? '—' }}
+                        @if($tr->delegation)
+                            <br><span class="text-xs">{{ $tr->delegation?->name }}</span>
+                        @endif
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold {{ $badgeConfig['cls'] }}">
+                            <span class="h-1.5 w-1.5 rounded-full {{ $badgeConfig['dot'] }}"></span>
+                            {{ $badgeConfig['text'] }}
+                        </span>
+                        @if ($tr->admin_note && $tr->status === 'needs_correction')
+                            <p class="mt-1 text-xs text-amber-600 dark:text-amber-400 truncate max-w-[160px]" title="{{ $tr->admin_note }}">
+                                ⚠ {{ \Illuminate\Support\Str::limit($tr->admin_note, 40) }}
+                            </p>
+                        @endif
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-secondary dark:text-gray-400">
+                        {{ $tr->created_at->format('d M Y') }}
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-right">
+                        <div class="flex items-center justify-end gap-1.5">
+                            <a href="{{ route('admin.training.show', $tr) }}"
+                               class="admin-action-link">{{ __('training.view_details') }}</a>
+                            @can('manage training')
+                            <span class="flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded {{ $hasCert ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700' }}" title="{{ $hasCert ? __('training.certificate_ready') : __('training.certificate_pending') }}">
+                                <span class="material-symbols-outlined text-[10px]" aria-hidden="true">{{ $certIcon }}</span>
+                            </span>
+                            <span class="flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded {{ $isPaid ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700' }}" title="{{ $isPaid ? __('training.payment_confirmed') : __('training.payment_pending_title') }}">
+                                <span class="material-symbols-outlined text-[10px]" aria-hidden="true">{{ $paidIcon }}</span>
+                            </span>
+                            @endcan
+                        </div>
+                    </td>
+                </tr>
+                @empty
+                <tr>
+                    <td colspan="6" class="px-6 py-12 text-center text-secondary dark:text-gray-400">{{ __('training.no_requests') }}</td>
+                </tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
+    @if ($requests->hasPages())
+        <div class="px-6 py-4 border-t border-surface-dim dark:border-gray-700">
             {{ $requests->links() }}
         </div>
-    </div>
-</x-app-layout>
+    @endif
+</div>
+@endsection

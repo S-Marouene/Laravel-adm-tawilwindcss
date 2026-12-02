@@ -1082,6 +1082,303 @@
         </section>
         @endif
 
+        {{-- ════════ CERTIFICAT (réussi / remis) ════════ --}}
+        @can('manage training')
+        @if ($tr->hasCertificate() && $tr->cert_status !== \App\Models\TrainingRequest::CERT_STATUS_COLLECTED && $tr->cert_status !== \App\Models\TrainingRequest::CERT_STATUS_POST_DELIVERED)
+        @php
+            $certSteps = $tr->isPickup()
+                ? [[__('training.cs_ready_office'), 'schedule_send', $tr->issued_at],
+                   [__('training.cs_collected'), 'check', $tr->delivered_at]]
+                : [[__('training.cs_ready'), 'schedule_send', $tr->issued_at],
+                   [__('training.cs_sent_b3'), 'local_post_office', $tr->post_sent_at],
+                   [__('training.cs_delivered'), 'mark_email_read', $tr->post_delivered_at]];
+            $stepIdx = $tr->isPickup()
+                ? ($tr->cert_status === \App\Models\TrainingRequest::CERT_STATUS_COLLECTED ? 1 : 0)
+                : match ($tr->cert_status) {
+                    \App\Models\TrainingRequest::CERT_STATUS_POST_SENT      => 1,
+                    \App\Models\TrainingRequest::CERT_STATUS_POST_DELIVERED => 2,
+                    default => 0,
+                };
+            $act5Theme = match(true) {
+                $tr->isPickup() && $tr->cert_status === \App\Models\TrainingRequest::CERT_STATUS_READY => ['amber', 'handshake', __('training.mark_collected')],
+                $tr->isPickup()                    => ['amber', 'undo', __('training.mark_ready_uncollect')],
+                $tr->isPost() && $tr->cert_status === \App\Models\TrainingRequest::CERT_STATUS_READY  => ['blue', 'local_post_office', __('training.register_post')],
+                $tr->cert_status === \App\Models\TrainingRequest::CERT_STATUS_POST_SENT => ['cyan', 'mark_email_read', __('training.confirm_post_delivery')],
+                default                              => ['violet', 'verified', __('training.delivery_confirmed')],
+            };
+            [$act5Color, $act5Icon, $act5Title] = $act5Theme;
+            $act5BorderCls = match($act5Color) {
+                'amber' => 'border-amber-200 dark:border-amber-800/40',
+                'blue'  => 'border-blue-200 dark:border-blue-800/40',
+                'cyan'  => 'border-cyan-200 dark:border-cyan-800/40',
+                default => 'border-violet-200 dark:border-violet-800/40',
+            };
+            $act5BarCls = match($act5Color) {
+                'amber' => 'border-s-amber-600',
+                'blue'  => 'border-s-blue-600',
+                'cyan'  => 'border-s-cyan-600',
+                default => 'border-s-violet-600',
+            };
+            $act5IconCls = match($act5Color) {
+                'amber' => 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300',
+                'blue'  => 'bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300',
+                'cyan'  => 'bg-cyan-100 dark:bg-cyan-900/40 text-cyan-700 dark:text-cyan-300',
+                default => 'bg-violet-100 dark:bg-violet-900/40 text-violet-700 dark:text-violet-300',
+            };
+            $act5BadgeCls = match($act5Color) {
+                'amber' => 'bg-amber-600 text-white',
+                'blue'  => 'bg-blue-600 text-white',
+                'cyan'  => 'bg-cyan-600 text-white',
+                default => 'bg-violet-600 text-white',
+            };
+            $certStatusCfg = match ($tr->cert_status) {
+                \App\Models\TrainingRequest::CERT_STATUS_READY          => [__('training.cert_status_ready'), 'bg-amber-500 text-white'],
+                \App\Models\TrainingRequest::CERT_STATUS_POST_SENT      => [__('training.cert_status_post_sent'), 'bg-blue-100 text-blue-800'],
+                \App\Models\TrainingRequest::CERT_STATUS_POST_DELIVERED => [__('training.cert_status_post_delivered'), 'bg-cyan-100 text-cyan-800'],
+                \App\Models\TrainingRequest::CERT_STATUS_COLLECTED      => [__('training.cert_status_collected'), 'bg-violet-100 text-violet-800'],
+                default => [ucfirst($tr->cert_status), 'bg-surface-dim text-secondary'],
+            };
+            $certNote = $tr->events->where('type', 'certificate_issued')->first()?->note;
+        @endphp
+        <section id="act-cert-action" class="bg-surface-container-lowest border rounded-lg shadow-sm overflow-hidden {{ $act5BorderCls }}">
+            <div class="border-s-4 p-5 {{ $act5BarCls }}">
+
+                {{-- ── Header ── --}}
+                <div class="flex flex-wrap items-start gap-3.5 mb-4">
+                    <div class="w-10 h-10 rounded flex items-center justify-center flex-shrink-0 {{ $act5IconCls }}">
+                        <span class="material-symbols-outlined text-xl" style="font-variation-settings:'FILL' 1" aria-hidden="true">{{ $act5Icon }}</span>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h2 class="text-sm font-extrabold text-on-surface uppercase tracking-wide">{{ __('training.certificate_title') }} — <span class="font-mono" dir="ltr">{{ $tr->certificate_number }}</span></h2>
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-surface-dim text-secondary">{{ $tr->isPickup() ? __('training.pickup_chip') : __('training.poste_tunisienne') }}</span>
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded {{ $certStatusCfg[1] }}">{{ $certStatusCfg[0] }}</span>
+                            </div>
+                        </div>
+                        <p class="text-body-sm text-secondary mt-1">
+                            @if ($tr->isPickup()) {{ __('training.pickup_workflow_short') }}
+                            @elseif ($tr->isPost()) {{ __('training.post_workflow_short') }}
+                            @endif
+                            — {{ __('training.certificate_issued_on', ['date' => $tr->issued_at->format('d/m/Y')]) }}
+                        </p>
+                    </div>
+                </div>
+
+                {{-- 1. Pipeline de livraison --}}
+                <div class="rounded-lg border border-surface-dim bg-surface-container-low/60 p-3.5 mb-4">
+                    <p class="mb-2.5 text-[10px] font-extrabold uppercase tracking-wider text-secondary">
+                        @if ($tr->isPickup()) {{ __('training.pickup_workflow_short') }} @else {{ __('training.post_workflow_strict') }} @endif
+                    </p>
+                    <ol class="flex flex-col gap-2.5 sm:flex-row sm:items-stretch">
+                        @foreach ($certSteps as $i => $step)
+                            @php $done = $i < $stepIdx; $current = $i === $stepIdx; @endphp
+                            <li class="flex flex-1 items-start gap-2.5 sm:flex-col sm:items-start" aria-current="{{ $current ? 'step' : 'false' }}">
+                                <span class="flex h-7 w-7 flex-none items-center justify-center rounded-full text-[11px] font-black
+                                    {{ $done ? 'bg-amber-600 text-white ring-4 ring-amber-100 dark:ring-amber-900/40' : ($current ? 'bg-primary text-on-primary ring-4 ring-primary-fixed/70' : 'bg-surface-container text-outline border border-surface-dim dark:bg-gray-700') }}">
+                                    @if ($done)
+                                        <span class="material-symbols-outlined text-base" aria-hidden="true">check</span>
+                                    @elseif ($current)
+                                        {{ $i + 1 }}
+                                    @else
+                                        <span class="material-symbols-outlined text-xs" aria-hidden="true">circle</span>
+                                    @endif
+                                </span>
+                                <div class="min-w-0">
+                                    <p class="text-[11px] font-bold leading-tight {{ $done ? 'text-amber-800 dark:text-amber-400' : ($current ? 'text-primary' : 'text-outline dark:text-gray-500') }}">{{ $step[0] }}</p>
+                                    <p class="mt-0.5 font-mono text-[10px] text-secondary" dir="ltr">{{ ($done || $current) && $step[2] ? $step[2]->format('d/m/Y') : __('training.pending_dots') }}</p>
+                                </div>
+                            </li>
+                        @endforeach
+                    </ol>
+                </div>
+
+                {{-- 2. Détails livraison --}}
+                <dl class="grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs mb-4">
+                    <div>
+                        <dt class="text-[10px] uppercase tracking-wider font-bold text-secondary">{{ __('training.certificate_number') }}</dt>
+                        <dd class="font-mono font-bold text-on-surface" dir="ltr">{{ $tr->certificate_number }}</dd>
+                    </div>
+                    <div class="text-end">
+                        <dt class="text-[10px] uppercase tracking-wider font-bold text-secondary">{{ __('training.delivery_title') }}</dt>
+                        <dd class="font-semibold text-on-surface">
+                            @if ($tr->isPost()) {{ __('training.delivery_method_post') }}
+                            @elseif ($tr->isPickup()) {{ __('training.delivery_method_pickup') }}
+                            @else — @endif
+                        </dd>
+                    </div>
+
+                    @if ($tr->isPickup())
+                        <div>
+                            <dt class="text-[10px] uppercase tracking-wider font-bold text-secondary">{{ __('training.pickup_gov') }}</dt>
+                            <dd class="text-end font-semibold text-on-surface">{{ $tr->pickupGovernorate?->name_fr ?? $tr->pickupGovernorate?->name_ar ?? '—' }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-[10px] uppercase tracking-wider font-bold text-secondary">{{ __('training.pickup_delegation') }}</dt>
+                            <dd class="text-end font-semibold text-on-surface">{{ $tr->pickupDelegation?->name_fr ?? $tr->pickupDelegation?->name_ar ?? '—' }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-[10px] uppercase tracking-wider font-bold text-secondary">{{ __('training.issued_dt') }}</dt>
+                            <dd class="text-end font-semibold text-on-surface" dir="ltr">{{ $tr->issued_at->format('d/m/Y') }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-[10px] uppercase tracking-wider font-bold text-secondary">{{ __('training.valid_until') }}</dt>
+                            <dd class="text-end font-semibold text-on-surface" dir="ltr">{{ $tr->valid_until ? $tr->valid_until->format('d/m/Y') : '—' }}</dd>
+                        </div>
+                        @if ($tr->cert_status === \App\Models\TrainingRequest::CERT_STATUS_COLLECTED && $tr->delivered_at)
+                        <div class="col-span-2">
+                            <dt class="text-[10px] uppercase tracking-wider font-bold text-secondary">{{ __('training.collected_on') }}</dt>
+                            <dd class="text-end font-semibold text-on-surface" dir="ltr">{{ $tr->delivered_at->format('d/m/Y, H:i') }}</dd>
+                        </div>
+                        @endif
+                    @else
+                        <div>
+                            <dt class="text-[10px] uppercase tracking-wider font-bold text-secondary">{{ __('training.recipient') }}</dt>
+                            <dd class="text-end font-semibold text-on-surface">{{ $tr->post_recipient ?? '—' }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-[10px] uppercase tracking-wider font-bold text-secondary">{{ __('training.f_phone') }}</dt>
+                            <dd class="text-end font-semibold font-mono num-ltr text-on-surface" dir="ltr">{{ $tr->post_phone ?? '—' }}</dd>
+                        </div>
+                        <div class="col-span-2">
+                            <dt class="text-[10px] uppercase tracking-wider font-bold text-secondary">{{ __('training.postal_address') }}</dt>
+                            <dd class="mt-1 rounded-lg bg-surface-container px-2.5 py-2 text-[11px] leading-relaxed break-words text-on-surface dark:bg-gray-700/30">{{ $tr->post_address ?? '—' }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-[10px] uppercase tracking-wider font-bold text-secondary">{{ __('training.tracking_b3') }}</dt>
+                            <dd class="text-end font-mono font-semibold text-on-surface" dir="ltr">{{ $tr->post_tracking ?? '—' }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-[10px] uppercase tracking-wider font-bold text-secondary">{{ __('training.issued_valid_until') }}</dt>
+                            <dd class="text-end font-semibold text-on-surface" dir="ltr">{{ $tr->issued_at->format('d/m/Y') }} / {{ $tr->valid_until ? $tr->valid_until->format('d/m/Y') : '—' }}</dd>
+                        </div>
+                        @if ($tr->post_sent_at)
+                        <div>
+                            <dt class="text-[10px] uppercase tracking-wider font-bold text-secondary">{{ __('training.sent_on') }}</dt>
+                            <dd class="text-end font-semibold text-on-surface" dir="ltr">{{ $tr->post_sent_at->format('d/m/Y, H:i') }}</dd>
+                        </div>
+                        @endif
+                        @if ($tr->post_delivered_at)
+                        <div>
+                            <dt class="text-[10px] uppercase tracking-wider font-bold text-secondary">{{ __('training.delivered_on') }}</dt>
+                            <dd class="text-end font-semibold text-on-surface" dir="ltr">{{ $tr->post_delivered_at->format('d/m/Y, H:i') }}</dd>
+                        </div>
+                        @endif
+                    @endif
+                </dl>
+
+                @if ($certNote)
+                    <div class="rounded-lg border border-surface-dim bg-surface-container px-2.5 py-2 mb-4 dark:bg-gray-700/30">
+                        <p class="mb-0.5 text-[10px] uppercase tracking-wider font-bold text-secondary">{{ __('training.issue_note_label') }} — {{ __('training.visible_short') }}</p>
+                        <p class="whitespace-pre-line text-xs text-secondary dark:text-gray-300">{{ $certNote }}</p>
+                    </div>
+                @endif
+
+                {{-- 3. Actions — uniquement les mouvements légaux de l'état actuel --}}
+                <div class="space-y-2 pt-1 border-t border-surface-dim">
+                    <p class="text-[10px] font-extrabold uppercase tracking-wider text-secondary pt-2">{{ $act5Title }}</p>
+                    @if ($tr->isPickup() && $tr->cert_status === \App\Models\TrainingRequest::CERT_STATUS_READY)
+                        <form method="POST" action="{{ route('admin.training.certificate.update', $tr) }}"
+                              data-confirm data-confirm-style="success"
+                              data-confirm-title="{{ __('training.confirm_collected') }}">
+                            @csrf @method('PUT')
+                            <input type="hidden" name="action" value="collected">
+                            <button type="submit"
+                                class="inline-flex w-full items-center justify-center gap-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold py-3 px-5 rounded transition-colors shadow-sm">
+                                <span class="material-symbols-outlined text-base" aria-hidden="true">handshake</span>
+                                {{ __('training.mark_collected') }}
+                            </button>
+                        </form>
+                    @elseif ($tr->isPickup())
+                        <form method="POST" action="{{ route('admin.training.certificate.update', $tr) }}">
+                            @csrf @method('PUT')
+                            <input type="hidden" name="action" value="ready">
+                            <button type="submit"
+                                class="inline-flex w-full items-center justify-center gap-2 border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold py-3 px-5 rounded transition-colors shadow-sm dark:border-amber-700 dark:bg-amber-900/20 dark:text-amber-300">
+                                <span class="material-symbols-outlined text-base" aria-hidden="true">undo</span>
+                                {{ __('training.mark_ready_uncollect') }}
+                            </button>
+                        </form>
+                    @elseif ($tr->isPost() && $tr->cert_status === \App\Models\TrainingRequest::CERT_STATUS_READY)
+                        <form method="POST" action="{{ route('admin.training.certificate.update', $tr) }}">
+                            @csrf @method('PUT')
+                            <input type="hidden" name="action" value="sent">
+                            <label class="mb-1 block text-[10px] uppercase tracking-wider font-bold text-secondary">{{ __('training.tracking_b3') }} <span class="text-red-500">*</span></label>
+                            <input type="text" name="post_tracking" required maxlength="60"
+                                value="{{ old('post_tracking', $tr->post_tracking) }}"
+                                placeholder="{{ __('training.tracking_placeholder') }}" class="w-full text-sm">
+                            <button type="submit"
+                                class="mt-2 inline-flex w-full items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold py-3 px-5 rounded transition-colors shadow-sm">
+                                <span class="material-symbols-outlined text-base" aria-hidden="true">local_post_office</span>
+                                {{ __('training.register_post') }}
+                            </button>
+                        </form>
+                    @elseif ($tr->cert_status === \App\Models\TrainingRequest::CERT_STATUS_POST_SENT)
+                        <form method="POST" action="{{ route('admin.training.certificate.update', $tr) }}"
+                              data-confirm data-confirm-style="success"
+                              data-confirm-title="{{ __('training.confirm_delivered') }}">
+                            @csrf @method('PUT')
+                            <input type="hidden" name="action" value="delivered">
+                            <button type="submit"
+                                class="inline-flex w-full items-center justify-center gap-2 bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold py-3 px-5 rounded transition-colors shadow-sm">
+                                <span class="material-symbols-outlined text-base" aria-hidden="true">mark_email_read</span>
+                                {{ __('training.confirm_post_delivery') }}
+                            </button>
+                        </form>
+                        <form method="POST" action="{{ route('admin.training.certificate.update', $tr) }}">
+                            @csrf @method('PUT')
+                            <input type="hidden" name="action" value="ready">
+                            <button type="submit" class="inline-flex w-full items-center justify-center gap-2 border border-surface-dim bg-surface-container-lowest hover:bg-surface-container text-secondary text-[11px] font-bold py-2 px-4 rounded transition-colors dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300">
+                                <span class="material-symbols-outlined text-sm" aria-hidden="true">undo</span>
+                                {{ __('training.not_sent_rollback') }}
+                            </button>
+                        </form>
+                    @else
+                        <p class="flex items-center gap-1.5 text-xs font-bold text-amber-800 dark:text-amber-400">
+                            <span class="material-symbols-outlined text-base" aria-hidden="true">verified</span>
+                            {{ __('training.delivery_confirmed') }}
+                        </p>
+                    @endif
+                </div>
+
+                {{-- 4. Révocation --}}
+                @if ($tr->cert_status !== \App\Models\TrainingRequest::CERT_STATUS_COLLECTED && $tr->cert_status !== \App\Models\TrainingRequest::CERT_STATUS_POST_DELIVERED)
+                    <div class="border-t border-surface-dim pt-3 mt-3" x-data="{ revokeOpen: false }">
+                        <button type="button" @click="revokeOpen = !revokeOpen"
+                                class="flex w-full items-center justify-between text-start" :aria-expanded="revokeOpen" aria-controls="cert-revoke">
+                            <span class="flex items-center gap-1.5 text-xs font-bold text-red-700 dark:text-red-400">
+                                <span class="material-symbols-outlined text-sm" aria-hidden="true">warning</span>
+                                {{ __('training.revoke_cert') }}
+                            </span>
+                            <svg class="h-3.5 w-3.5 text-red-400 transition-transform" :class="revokeOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                        </button>
+                        <div x-show="revokeOpen" x-cloak id="cert-revoke" class="mt-2 rounded-lg border border-red-200 bg-red-50 dark:border-red-800/40 dark:bg-red-900/20 p-3">
+                            <p class="text-[11px] leading-relaxed text-red-800 dark:text-red-300">
+                                {{ __('training.revoke_warning', ['ref' => $tr->certificate_number]) }}
+                            </p>
+                            <form method="POST" action="{{ route('admin.training.certificate.destroy', $tr) }}"
+                                  data-confirm data-confirm-style="danger"
+                                  data-confirm-title="{{ __('training.confirm_revoke', ['ref' => $tr->certificate_number]) }}">
+                                @csrf @method('DELETE')
+                                <button type="submit"
+                                        class="mt-2 inline-flex w-full items-center justify-center gap-2 bg-red-600 hover:bg-red-700 text-white text-xs font-bold py-2 px-4 rounded transition-colors shadow-sm">
+                                    <span class="material-symbols-outlined text-sm" aria-hidden="true">delete</span>
+                                    {{ __('training.confirm_revoke_btn') }}
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                @else
+                    <p class="flex items-center gap-1.5 border-t border-surface-dim pt-3 mt-3 text-[11px] font-bold text-secondary">
+                        <span class="material-symbols-outlined text-sm" aria-hidden="true">lock</span>
+                        {{ __('training.locked_cert') }}
+                    </p>
+                @endif
+
+            </div>
+        </section>
+        @endif
+        @endcan
         {{-- ════════ LIFECYCLE STEPPER ════════ --}}
         <section class="bg-surface-container-lowest border {{ $isCancelled ? 'border-red-200 dark:border-red-800/40' : 'border-surface-dim' }} rounded-lg shadow-sm overflow-hidden">
             @if ($isCancelled)
@@ -1352,108 +1649,6 @@
             </div>
         </section>
 
-        {{-- ════════ CERTIFICAT (réussi / remis) ════════ --}}
-        @if ($tr->hasCertificate())
-        <section class="bg-surface-container-lowest border {{ $status === 'served' ? 'border-amber-200 dark:border-amber-800/40' : 'border-amber-200 dark:border-amber-800/40' }} rounded-lg shadow-sm overflow-hidden">
-            <div class="border-s-4 border-s-{{ $status === 'served' ? 'amber' : 'amber' }}-500 p-5">
-                <div class="flex items-start gap-3.5 mb-3">
-                    <div class="w-10 h-10 rounded {{ $status === 'served' ? 'bg-amber-100 text-amber-700' : 'bg-amber-100 text-amber-700' }} flex items-center justify-center flex-shrink-0">
-                        <span class="material-symbols-outlined text-xl" style="font-variation-settings:'FILL' 1" aria-hidden="true">workspace_premium</span>
-                    </div>
-                    <div class="flex-1 min-w-0">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <h2 class="text-sm font-extrabold text-on-surface uppercase tracking-wide">
-                                {{ __('training.certificate_title') }}
-                                @if ($tr->certificate_number) — <span class="font-mono" dir="ltr">{{ $tr->certificate_number }}</span>@endif
-                            </h2>
-                            <span class="text-[10px] font-bold px-2 py-0.5 rounded {{ $status === 'served' ? 'bg-amber-100 text-amber-800' : 'bg-amber-500 text-white' }}">
-                                {{ __('training.cert_status_' . $tr->cert_status) }}
-                            </span>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="rounded-lg border border-surface-dim bg-surface-container-low p-4">
-                    <div class="grid grid-cols-2 gap-3 text-xs">
-                        @if ($tr->certificate_number)
-                        <div>
-                            <p class="font-bold text-secondary uppercase tracking-wider mb-0.5">{{ __('training.certificate_number') }}</p>
-                            <p class="font-mono font-bold text-on-surface">{{ $tr->certificate_number }}</p>
-                        </div>
-                        @endif
-                        @if ($tr->valid_until)
-                        <div>
-                            <p class="font-bold text-secondary uppercase tracking-wider mb-0.5">{{ __('training.valid_until') }}</p>
-                            <p class="text-on-surface">{{ $tr->valid_until->format('d/m/Y') }}</p>
-                        </div>
-                        @endif
-                        @if ($tr->delivery_method)
-                        <div>
-                            <p class="font-bold text-secondary uppercase tracking-wider mb-0.5">{{ __('training.delivery_title') }}</p>
-                            <p class="text-on-surface">{{ __('training.delivery_method_' . $tr->delivery_method) }}</p>
-                        </div>
-                        @endif
-                        @if ($tr->isPost() && $tr->post_tracking)
-                        <div>
-                            <p class="font-bold text-secondary uppercase tracking-wider mb-0.5">{{ __('training.receipt_number') }}</p>
-                            <p class="font-mono text-on-surface" dir="ltr">{{ $tr->post_tracking }}</p>
-                        </div>
-                        @endif
-                    </div>
-                </div>
-
-                @can('manage training')
-                @if ($canUpdateCert || $canRevokeCert)
-                <div class="mt-4 flex flex-wrap items-center gap-2">
-                    @if ($tr->isPickup() && $tr->cert_status === \App\Models\TrainingRequest::CERT_STATUS_READY)
-                        <form method="POST" action="{{ route('admin.training.certificate.update', $tr) }}">
-                            @csrf @method('PUT')
-                            <input type="hidden" name="action" value="collected">
-                            <button type="submit" class="inline-flex items-center gap-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold py-2.5 px-4 rounded transition-colors shadow-sm">
-                                <span class="material-symbols-outlined text-base" aria-hidden="true">handshake</span>
-                                {{ __('training.cert_status_collected') }}
-                            </button>
-                        </form>
-                    @endif
-
-                    @if ($tr->isPost() && $tr->cert_status === \App\Models\TrainingRequest::CERT_STATUS_READY)
-                        <form method="POST" action="{{ route('admin.training.certificate.update', $tr) }}" class="flex flex-wrap items-center gap-2">
-                            @csrf @method('PUT')
-                            <input type="hidden" name="action" value="sent">
-                            <input type="text" name="post_tracking" value="{{ old('post_tracking', $tr->post_tracking) }}" placeholder="{{ __('training.receipt_number') }}" class="h-10 px-3 text-xs rounded border border-surface-dim bg-surface-container-lowest focus:border-primary focus:outline-none">
-                            <button type="submit" class="inline-flex items-center gap-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold py-2.5 px-4 rounded transition-colors shadow-sm">
-                                <span class="material-symbols-outlined text-base" aria-hidden="true">local_post_office</span>
-                                {{ __('training.cert_status_post_sent') }}
-                            </button>
-                        </form>
-                    @endif
-
-                    @if ($tr->isPost() && $tr->cert_status === \App\Models\TrainingRequest::CERT_STATUS_POST_SENT)
-                        <form method="POST" action="{{ route('admin.training.certificate.update', $tr) }}">
-                            @csrf @method('PUT')
-                            <input type="hidden" name="action" value="delivered">
-                            <button type="submit" class="inline-flex items-center gap-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold py-2.5 px-4 rounded transition-colors shadow-sm">
-                                <span class="material-symbols-outlined text-base" aria-hidden="true">mark_email_read</span>
-                                {{ __('training.cert_status_post_delivered') }}
-                            </button>
-                        </form>
-                    @endif
-
-                    @if ($canRevokeCert)
-                        <form method="POST" action="{{ route('admin.training.certificate.destroy', $tr) }}" data-confirm data-confirm-style="danger" class="ms-auto">
-                            @csrf @method('DELETE')
-                            <button type="submit" class="inline-flex items-center gap-1.5 text-xs font-semibold text-red-600 hover:text-red-800 transition-colors">
-                                <span class="material-symbols-outlined text-sm" aria-hidden="true">delete_forever</span>
-                                {{ __('training.admin_cert_revoked') }}
-                            </button>
-                        </form>
-                    @endif
-                </div>
-                @endif
-                @endcan
-            </div>
-        </section>
-        @endif
 
         {{-- ════════ GRILLE ASYMÉTRIQUE 8/4 ════════ --}}
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">

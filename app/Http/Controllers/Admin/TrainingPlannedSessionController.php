@@ -23,6 +23,7 @@ class TrainingPlannedSessionController extends Controller
         $this->authorize(TrainingPlannedSession::PERM_VIEW);
         AdminScope::authorizeService(Service::SERVICE_TRAINING);
 
+        $user = auth()->user();
         $sessions       = TrainingPlannedSession::forCentralizedTypes()->orderBy('starts_at')->get();
         $sessionsByType = $sessions->groupBy('training_type');
 
@@ -31,8 +32,16 @@ class TrainingPlannedSessionController extends Controller
         $waitlist            = $waitlistService->groupedByType(TrainingRequest::CENTRALIZED_TYPES);
         $waitlistPeopleCount = $waitlistService->peopleCounts($waitlist);
 
-        $governorates         = Governorate::forSelect();
-        $defaultGovernorateId = Governorate::benArousId();
+        // Governorates: full list for centrale/super-admin/admin, filtered for managers
+        $allGovernorates = Governorate::forSelect();
+        if ($user->hasRole('manager') && $user->territories->isNotEmpty()) {
+            $govIds = $user->territories->pluck('governorate_id')->unique();
+            $governorates = $allGovernorates->filter(fn ($name, $id) => $govIds->contains((int) $id));
+            $defaultGovernorateId = $govIds->first() ?? Governorate::benArousId();
+        } else {
+            $governorates = $allGovernorates;
+            $defaultGovernorateId = Governorate::benArousId();
+        }
 
         return view('admin.training.planned.index', compact(
             'sessions', 'sessionsByType', 'waitlist', 'waitlistPeopleCount',
@@ -98,6 +107,15 @@ class TrainingPlannedSessionController extends Controller
         $data['governorate_id'] = $data['governorate_id'] ?? Governorate::benArousId();
         $data['is_active'] = $request->has('is_active') ? $request->boolean('is_active') : true;
 
+        // Manager territory restriction: can only create sessions in their assigned governorates
+        $user = auth()->user();
+        if ($user->hasRole('manager') && $user->territories->isNotEmpty()) {
+            $govIds = $user->territories->pluck('governorate_id')->unique();
+            if (! $govIds->contains((int) $data['governorate_id'])) {
+                return back()->withErrors(['governorate_id' => 'This governorate is outside your assigned territory.']);
+            }
+        }
+
         // Checked waiting-list persons of the same type are attached at creation time.
         $selections = $waitlistService->selections($request);
 
@@ -120,9 +138,19 @@ class TrainingPlannedSessionController extends Controller
         $this->authorize(TrainingPlannedSession::PERM_EDIT);
         AdminScope::authorizeService(Service::SERVICE_TRAINING);
 
+        // Governorates: full list for centrale/super-admin/admin, filtered for managers
+        $user = auth()->user();
+        $allGovernorates = Governorate::forSelect();
+        if ($user->hasRole('manager') && $user->territories->isNotEmpty()) {
+            $govIds = $user->territories->pluck('governorate_id')->unique();
+            $governorates = $allGovernorates->filter(fn ($name, $id) => $govIds->contains((int) $id));
+        } else {
+            $governorates = $allGovernorates;
+        }
+
         return view('admin.training.planned.edit', [
             'session'              => $plannedSession,
-            'governorates'         => Governorate::forSelect(),
+            'governorates'         => $governorates,
             'defaultGovernorateId' => Governorate::benArousId(),
         ]);
     }
@@ -134,6 +162,14 @@ class TrainingPlannedSessionController extends Controller
 
         $data = $this->normalizeDates($this->validated($request));
         $data['governorate_id'] = $data['governorate_id'] ?? Governorate::benArousId();
+        // Manager territory restriction: can only move sessions within their assigned governorates
+        $user = auth()->user();
+        if ($user->hasRole('manager') && $user->territories->isNotEmpty()) {
+            $govIds = $user->territories->pluck('governorate_id')->unique();
+            if (! $govIds->contains((int) $data['governorate_id'])) {
+                return back()->withErrors(['governorate_id' => 'This governorate is outside your assigned territory.']);
+            }
+        }
         // An unchecked checkbox is absent from the payload; keep the current
         // value when no explicit field was submitted (e.g. API-style updates).
         $data['is_active'] = $request->has('is_active')

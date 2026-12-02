@@ -55,9 +55,13 @@ class RolePermissionSeeder extends Seeder
             'view building-works-declarations', 'manage building-works-declarations',
             // Paid special interventions
             'view special-interventions', 'manage special-interventions',
-            // Training: regional directions are the contact point and may follow
-            // the plan, but cannot insert/update the centralized sessions.
-            'view training', TrainingPlannedSession::PERM_VIEW,
+            // Training: regional managers can manage dossiers in their territory
+            'view training', 'manage training',
+            // Regional managers can create/edit/delete planned sessions in their territory
+            TrainingPlannedSession::PERM_VIEW,
+            TrainingPlannedSession::PERM_CREATE,
+            TrainingPlannedSession::PERM_EDIT,
+            TrainingPlannedSession::PERM_DELETE,
         ],
 
         // Temporary trainer accounts, generated automatically for each

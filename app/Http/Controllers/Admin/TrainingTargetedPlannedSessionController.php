@@ -25,6 +25,7 @@ class TrainingTargetedPlannedSessionController extends Controller
         $this->authorize(TrainingPlannedSession::PERM_VIEW);
         AdminScope::authorizeService(Service::SERVICE_TRAINING);
 
+        $user = auth()->user();
         $sessions = TrainingPlannedSession::forTargetedTypes()
             ->with(['governorate', 'placeDelegation', 'targets.governorate', 'targets.delegation'])
             ->orderBy('starts_at')
@@ -38,9 +39,18 @@ class TrainingTargetedPlannedSessionController extends Controller
         $waitlist            = $waitlistService->groupedByType($trainingTypes);
         $waitlistPeopleCount = $waitlistService->peopleCounts($waitlist);
 
+        // Governorates: full list for centrale/super-admin/admin, filtered for managers
+        $allGovs = Governorate::with('delegations')->orderBy('id')->get();
+        if ($user->hasRole('manager') && $user->territories->isNotEmpty()) {
+            $govIds = $user->territories->pluck('governorate_id')->unique();
+            $governorates = $allGovs->filter(fn ($g) => $govIds->contains($g->id));
+        } else {
+            $governorates = $allGovs;
+        }
+
         return view('admin.training.planned-targeted.index', [
             'sessionsByType'       => $sessions,
-            'governorates'         => Governorate::with('delegations')->orderBy('id')->get(),
+            'governorates'         => $governorates,
             'governoratesForSelect'=> Governorate::forSelect(),
             'delegationsMap'       => Governorate::delegationsMap(),
             'trainingTypes'        => $trainingTypes,
@@ -107,6 +117,16 @@ class TrainingTargetedPlannedSessionController extends Controller
         $this->authorize(TrainingPlannedSession::PERM_CREATE);
         AdminScope::authorizeService(Service::SERVICE_TRAINING);
 
+        $user = auth()->user();
+        // Manager territory restriction: validate governorate is in their territory
+        if ($user->hasRole('manager') && $user->territories->isNotEmpty()) {
+            $govIds = $user->territories->pluck('governorate_id')->unique();
+            $govId = (int) ($request->input('governorate_id') ?? 0);
+            if (! $govIds->contains($govId)) {
+                return back()->withErrors(['governorate_id' => 'This governorate is outside your assigned territory.']);
+            }
+        }
+
         $validated = $this->validated($request);
         $targets = $this->validatedTargets($request);
         $selections = $waitlistService->selections($request);
@@ -149,9 +169,19 @@ class TrainingTargetedPlannedSessionController extends Controller
 
         $plannedSession->load(['targets.governorate', 'targets.delegation']);
 
+        // Governorates: full list for centrale/super-admin/admin, filtered for managers
+        $user = auth()->user();
+        $allGovs = Governorate::with('delegations')->orderBy('id')->get();
+        if ($user->hasRole('manager') && $user->territories->isNotEmpty()) {
+            $govIds = $user->territories->pluck('governorate_id')->unique();
+            $governorates = $allGovs->filter(fn ($g) => $govIds->contains($g->id));
+        } else {
+            $governorates = $allGovs;
+        }
+
         return view('admin.training.planned-targeted.edit', [
             'session'              => $plannedSession,
-            'governorates'         => Governorate::with('delegations')->orderBy('id')->get(),
+            'governorates'         => $governorates,
             'governoratesForSelect'=> Governorate::forSelect(),
             'delegationsMap'       => Governorate::delegationsMap(),
             'trainingTypes'        => $this->targetedTypes(),
@@ -163,6 +193,16 @@ class TrainingTargetedPlannedSessionController extends Controller
         $this->authorize(TrainingPlannedSession::PERM_EDIT);
         AdminScope::authorizeService(Service::SERVICE_TRAINING);
         abort_unless($this->isTargeted($plannedSession), 404);
+
+        $user = auth()->user();
+        // Manager territory restriction: validate governorate is in their territory
+        if ($user->hasRole('manager') && $user->territories->isNotEmpty()) {
+            $govIds = $user->territories->pluck('governorate_id')->unique();
+            $govId = (int) ($request->input('governorate_id') ?? $plannedSession->governorate_id);
+            if (! $govIds->contains($govId)) {
+                return back()->withErrors(['governorate_id' => 'This governorate is outside your assigned territory.']);
+            }
+        }
 
         $validated = $this->validated($request);
         $targets = $this->validatedTargets($request);

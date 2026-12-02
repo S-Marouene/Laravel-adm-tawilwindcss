@@ -535,9 +535,26 @@
                                         {{ __('training.certificate_title') }}
                                         @if($tr->certificate_number) — <span class="font-mono" dir="ltr">{{ $tr->certificate_number }}</span>@endif
                                     </h2>
-                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded {{ $tr->hasCertificate() ? 'bg-amber-100 text-amber-800' : 'bg-amber-600 text-white' }}">
-                                        {{ $tr->hasCertificate() ? __('training.cert_status_ready') : __('training.delivery_awaiting_title') }}
-                                    </span>
+                                    @php
+                                        if ($tr->hasCertificate()) {
+                                            [$certStatusKey, $certStatusCls] = match (true) {
+                                                $tr->cert_status === 'post_delivered' => ['cert_status_post_delivered', 'bg-amber-100 text-amber-800'],
+                                                $tr->cert_status === 'collected'     => ['cert_status_collected', 'bg-amber-100 text-amber-800'],
+                                                $tr->cert_status === 'post_sent'      => ['cert_status_post_sent', 'bg-blue-100 text-blue-800'],
+                                                $tr->cert_status === 'ready'          => ['cert_status_ready', 'bg-amber-500 text-white'],
+                                                default                              => ['cert_status_ready', 'bg-amber-500 text-white'],
+                                            };
+                                        } else {
+                                            $certStatusKey = 'delivery_awaiting_title';
+                                            $certStatusCls = 'bg-amber-600 text-white';
+                                        }
+                                    @endphp
+                                    <div class="flex items-center gap-1.5">
+                                        <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-surface-dim text-secondary">
+                                            {{ $tr->isPickup() ? __('training.delivery_method_pickup') : ($tr->isPost() ? __('training.delivery_method_post') : __('training.delivery_method_digital')) }}
+                                        </span>
+                                        <span class="text-[10px] font-bold px-2 py-0.5 rounded {{ $certStatusCls }}">{{ __('training.' . $certStatusKey) }}</span>
+                                    </div>
                                 </div>
                                 <p class="text-body-sm text-secondary mt-1">
                                     {{ $tr->hasCertificate() ? __('training.cert_ready_message') : __('training.waiting_delivery_banner_d') }}
@@ -667,23 +684,10 @@
                                 $certOffice = $tr->pickupOffice();
                                 $certPlace = $certOffice?->name ?? $certOffice?->name_fr ?? $certOffice?->name_ar ?? '—';
                                 $officeDetails = $certOffice?->officeDetails() ?? [];
-                                $certStatusLabel = match($tr->cert_status) {
-                                    \App\Models\TrainingRequest::CERT_STATUS_COLLECTED => __('training.cert_status_collected'),
-                                    default => __('training.cert_status_ready'),
-                                };
-                                $certStatusCls = $tr->cert_status === \App\Models\TrainingRequest::CERT_STATUS_COLLECTED ? 'bg-amber-100 text-amber-800' : 'bg-amber-500 text-white';
                             @endphp
-                            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-                                <div class="flex items-center gap-1.5">
-                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-surface-dim text-secondary">{{ __('training.delivery_method_pickup') }}</span>
-                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded {{ $certStatusCls }}">{{ $certStatusLabel }}</span>
-                                </div>
-                                @if($tr->certificate_number)
-                                    <span class="text-[11px] text-secondary">{{ __('training.certificate_number') }}: <span class="font-mono font-bold text-on-surface" dir="ltr">{{ $tr->certificate_number }}</span></span>
-                                @endif
-                            </div>
 
-                            @if ($tr->isPickup() && $tr->cert_status === \App\Models\TrainingRequest::CERT_STATUS_COLLECTED)
+                            @if ($tr->isPickup() && $tr->cert_status === 'collected')
+                            {{-- Pickup & Collected — certificat récupéré --}}
                             <div class="flex items-start gap-2 bg-amber-50 border border-amber-200 p-3 rounded text-xs mb-3 dark:bg-amber-900/10 dark:border-amber-800/40">
                                 <span class="material-symbols-outlined text-amber-600 dark:text-amber-400 text-base mt-px" aria-hidden="true">check_circle</span>
                                 <div>
@@ -693,7 +697,8 @@
                                     @endif
                                 </div>
                             </div>
-                            @else
+                            @elseif ($tr->isPickup())
+                            {{-- Pickup & Ready — certificat à récupérer --}}
                             <div class="flex items-start gap-2 bg-amber-50 border border-amber-200 p-3 rounded text-xs mb-3">
                                 <span class="material-symbols-outlined text-amber-700 text-base mt-px" aria-hidden="true">storefront</span>
                                 <div>
@@ -704,7 +709,35 @@
                                     <span class="block text-secondary text-[11px] mt-1 font-semibold">{{ __('training.certificate_pickup_id_note') }}@if ($tr->issued_at) — {{ __('training.certificate_issued_on') }} {{ $tr->issued_at->format('d/m/Y') }}@endif</span>
                                 </div>
                             </div>
+                            @elseif ($tr->cert_status === 'post_delivered')
+                            {{-- Post & Delivered — certificat livré par poste --}}
+                            <div class="flex items-start gap-2 bg-amber-50 border border-amber-200 p-3 rounded text-xs mb-3 dark:bg-amber-900/10 dark:border-amber-800/40">
+                                <span class="material-symbols-outlined text-amber-600 dark:text-amber-400 text-base mt-px" aria-hidden="true">check_circle</span>
+                                <div>
+                                    <span class="font-bold text-amber-900 dark:text-amber-200 block">{{ __('training.cert_status_post_delivered') }}</span>
+                                    @if ($tr->post_delivered_at)
+                                    <span class="block text-amber-700 dark:text-amber-300/80 text-[11px] mt-1">{{ __('training.certificate_collected_on') }}: <strong>{{ $tr->post_delivered_at->format('d/m/Y') }}</strong></span>
+                                    @endif
+                                    @if ($tr->post_tracking)<span class="inline-flex items-center gap-1.5 mt-1.5 rounded bg-amber-100 px-2 py-0.5 font-mono font-bold text-amber-900" dir="ltr"><span class="material-symbols-outlined text-[13px]" aria-hidden="true">qr_code</span> {{ __('training.certificate_number') }}: {{ $tr->post_tracking }}</span>@endif
+                                </div>
+                            </div>
+                            @elseif ($tr->cert_status === 'post_sent' || $tr->cert_status === 'ready')
+                            {{-- Post & Ready/Sent — en cours --}}
+                            <div class="flex items-start gap-2 bg-blue-50 border border-blue-200 p-3 rounded text-xs mb-3">
+                                <span class="material-symbols-outlined text-blue-700 text-base mt-px" aria-hidden="true">local_shipping</span>
+                                <div class="min-w-0">
+                                    <span class="font-bold text-blue-900 block">{{ $tr->cert_status === 'post_sent' ? __('training.cert_status_post_sent') : __('training.cert_status_ready') }}</span>
+                                    @if ($tr->post_tracking)<span class="inline-flex items-center gap-1.5 mt-1.5 rounded bg-blue-100 px-2 py-0.5 font-mono font-bold text-blue-900" dir="ltr"><span class="material-symbols-outlined text-[13px]" aria-hidden="true">qr_code</span> {{ __('training.certificate_number') }}: {{ $tr->post_tracking }}</span>@endif
+                                </div>
+                            </div>
                             @endif
+
+                            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-secondary mt-3">
+                                @if ($tr->governorate?->name) {{ $tr->governorate?->name }} @endif
+                                @if ($tr->valid_until) • {{ __('training.valid_until') }} {{ $tr->valid_until->format('d/m/Y') }}@endif
+                                @if ($tr->cert_status === 'collected' && $tr->delivered_at) • {{ __('training.certificate_collected_on') }} {{ $tr->delivered_at->format('d/m/Y') }}@endif
+                                @if ($tr->cert_status === 'post_sent' && $tr->post_sent_at) • {{ __('training.cert_status_post_sent') }} {{ $tr->post_sent_at->format('d/m/Y') }}@endif
+                            </div>
                         @endif
                     </div>
                 </section>
