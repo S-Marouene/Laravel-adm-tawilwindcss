@@ -76,48 +76,12 @@
             <input type="text" name="notes" maxlength="1000" class="block w-full px-3 py-2 text-sm bg-surface-container-lowest dark:bg-gray-900/50 border border-surface-dim dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-gov-500/30 dark:text-gray-100">
         </div>
 
-        @if ($waitlist->isNotEmpty())
-        {{-- Wait-listed requests are pre-checked and attached on creation. --}}
-        <div id="create-waitlist-box" class="md:col-span-6 rounded-xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-900/50 dark:bg-amber-900/10">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-                <p class="text-xs font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300 flex items-center gap-2">
-                    <span class="material-symbols-outlined text-base" aria-hidden="true">hourglass_top</span>
-                    {{ __('training.planned_waitlist_create_title') }}
-                </p>
-                <span class="text-xs font-semibold text-amber-800 dark:text-amber-300">
-                    <span id="create-waitlist-count">{{ $waitlistPeopleCount[$defaultType] ?? 0 }}</span>
-                    {{ __('training.planned_waitlist_people') }}
-                </span>
-            </div>
-            <p class="text-xs text-amber-900/80 dark:text-amber-200/80 mb-3">{{ __('training.planned_waitlist_create_hint') }}</p>
-
-            @foreach ($waitlist as $type => $requests)
-                <div data-create-waitlist-type="{{ $type }}" data-people-count="{{ $waitlistPeopleCount[$type] ?? $requests->count() }}" class="space-y-2 mb-3 @unless($type === $defaultType) hidden @endunless">
-                    <p class="text-[11px] font-bold uppercase text-secondary">
-                        {{ __('training.type_' . $type) }} — {{ $waitlistPeopleCount[$type] ?? $requests->count() }} {{ __('training.planned_waitlist_people') }}
-                    </p>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        @foreach ($requests as $tr)
-                            <label class="flex items-start gap-2 rounded border border-amber-200 bg-white/70 px-3 py-2 cursor-pointer dark:border-amber-900/40 dark:bg-gray-900/30">
-                                <input type="checkbox" name="assign_requests[]" value="{{ $tr->id }}" checked class="mt-0.5 h-4 w-4 text-gov-600 rounded focus:ring-gov-500" @unless($type === $defaultType) disabled @endunless>
-                                <span class="min-w-0">
-                                    <span class="block text-xs font-bold text-on-surface dark:text-gray-100">{{ $tr->nom_prenom }}</span>
-                                    <span class="block text-[11px] text-secondary">{{ $tr->reference ?? '—' }} · {{ $tr->cin }}@if($tr->governorate) · {{ $tr->governorate->name }}@endif</span>
-                                    @if (filled($tr->notes))
-                                        <span class="block text-[11px] text-amber-900 dark:text-amber-200 mt-0.5" dir="auto">{{ $tr->notes }}</span>
-                                    @endif
-                                    @if ($tr->isCompany() && $tr->participants->isNotEmpty())
-                                        <span class="block text-[11px] text-secondary mt-0.5">{{ $tr->participants->pluck('nom_prenom')->filter()->implode(' · ') }}</span>
-                                    @endif
-                                </span>
-                            </label>
-                        @endforeach
-                    </div>
-                </div>
-            @endforeach
-            <p id="create-waitlist-empty" class="hidden text-xs text-secondary">{{ __('training.planned_waitlist_none') }}</p>
-        </div>
-        @endif
+        @include('admin.training.partials._waitlist_create', [
+            'waitlist'            => $waitlist,
+            'waitlistPeopleCount' => $waitlistPeopleCount,
+            'defaultType'         => $defaultType,
+            'boxId'               => 'create-waitlist-box',
+        ])
 
         <div class="md:col-span-6">
             <button type="submit" class="admin-add-button px-4 py-2 text-sm">
@@ -267,8 +231,23 @@
                                 @foreach ($requests as $tr)
                                     <tr>
                                         <td class="py-2 pr-4 text-xs font-mono text-secondary">{{ $tr->reference ?? '—' }}</td>
-                                        <td class="py-2 pr-4 text-xs text-on-surface dark:text-gray-200">{{ $tr->nom_prenom }}</td>
-                                        <td class="py-2 pr-4 text-xs text-secondary">{{ $tr->governorate?->name }}</td>
+                                        <td class="py-2 pr-4 text-xs text-on-surface dark:text-gray-200">
+                                            @if ($tr->isCompany())
+                                                <span class="inline-flex items-center gap-1 rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-sky-800 dark:bg-sky-900/40 dark:text-sky-300">
+                                                    <span class="material-symbols-outlined text-[12px]" aria-hidden="true">business</span>
+                                                    {{ __('training.planned_waitlist_company') }}
+                                                </span>
+                                                <span class="block font-bold mt-0.5">{{ $tr->company_name ?: $tr->nom_prenom }}</span>
+                                                @if ($tr->participants->isNotEmpty())
+                                                    <span class="block text-[11px] text-secondary mt-0.5">{{ $tr->participants->pluck('nom_prenom')->filter()->implode(' · ') }}</span>
+                                                @endif
+                                            @else
+                                                {{ $tr->nom_prenom }}
+                                            @endif
+                                        </td>
+                                        <td class="py-2 pr-4 text-xs text-secondary">
+                                            {{ $tr->governorate?->name ?? '—' }}@if($tr->delegation) / {{ $tr->delegation->name }}@endif
+                                        </td>
                                         <td class="py-2 pr-4 text-xs text-secondary max-w-xs whitespace-pre-line" dir="auto">{{ $tr->notes ?: '—' }}</td>
                                         <td class="py-2 pr-4 text-xs text-secondary" dir="ltr">{{ $tr->created_at?->format('d/m/Y') }}</td>
                                         <td class="py-2 pr-4">
@@ -301,44 +280,11 @@
 @endif
 
 @can(\App\Models\TrainingPlannedSession::PERM_CREATE)
-@if ($waitlist->isNotEmpty())
-<script>
-(function () {
-    var form  = document.getElementById('planned-create-form');
-    var box   = document.getElementById('create-waitlist-box');
-    var count = document.getElementById('create-waitlist-count');
-    var empty = document.getElementById('create-waitlist-empty');
-    if (!form || !box) return;
-
-    var select = form.querySelector('select[name="training_type"]');
-    var groups = Array.prototype.slice.call(box.querySelectorAll('[data-create-waitlist-type]'));
-
-    function sync() {
-        var type = select ? select.value : '';
-        var people = 0;
-        var visible = false;
-
-        groups.forEach(function (group) {
-            var active = group.getAttribute('data-create-waitlist-type') === type;
-            group.classList.toggle('hidden', !active);
-            group.querySelectorAll('input[type="checkbox"]').forEach(function (checkbox) {
-                checkbox.disabled = !active;
-            });
-            if (active) {
-                visible = true;
-                people += parseInt(group.getAttribute('data-people-count') || '0', 10);
-            }
-        });
-
-        if (count) count.textContent = people;
-        if (empty) empty.classList.toggle('hidden', visible);
-    }
-
-    if (select) select.addEventListener('change', sync);
-    sync();
-}());
-</script>
-@endif
+@include('admin.training.partials._waitlist_create_script', [
+    'waitlist' => $waitlist,
+    'formId'   => 'planned-create-form',
+    'boxId'    => 'create-waitlist-box',
+])
 @endcan
 
 @endsection

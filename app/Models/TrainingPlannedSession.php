@@ -87,6 +87,12 @@ class TrainingPlannedSession extends Model
         return $this->hasMany(TrainingRequest::class, 'planned_session_id');
     }
 
+    /** Persons attached individually (company deposits can be split). */
+    public function assignedParticipants(): HasMany
+    {
+        return $this->hasMany(TrainingParticipant::class, 'planned_session_id');
+    }
+
     // -----------------------------------------------------------------------
     // Scopes
     // -----------------------------------------------------------------------
@@ -166,51 +172,81 @@ class TrainingPlannedSession extends Model
     /** Number of persons enrolled (a society counts its participants, an individual = 1). */
     public function seatsTaken(): int
     {
-        $sum = 0;
-        $this->requests()
-            ->whereNotIn('status', [TrainingRequest::STATUS_CANCELLED])
-            ->with('participants')
-            ->get()
-            ->each(function (TrainingRequest $r) use (&$sum) {
-                $sum += $r->isCompany() ? $r->participants->count() : 1;
-            });
-
-        return $sum;
+        return $this->personRoster()->count();
     }
 
     /**
-     * All persons across the linked requests, ordered by request date then by
+     * All persons attached to this session, ordered by request date then by
      * the society's internal priority (the "top persons" come first).
+     *
+     * A person can be attached either through their request (individual or a
+     * whole company) or individually through training_participants so that a
+     * company can be spread across several planned sessions.
      */
     public function personRoster(): \Illuminate\Support\Collection
     {
-        $roster = collect();
+        $rows = collect();
 
+        // Requests attached as a whole. Individual requests synthesise their
+        // person from the request columns (there is no participant row).
         $this->requests()
             ->whereNotIn('status', [TrainingRequest::STATUS_CANCELLED])
-            ->with('participants')
+            ->where(function ($query) {
+                $query->where('depositor_type', '!=', TrainingRequest::DEPOSITOR_COMPANY)
+                    ->orWhereNull('depositor_type');
+            })
             ->orderBy('created_at')
             ->get()
-            ->each(function (TrainingRequest $r) use (&$roster) {
-                if ($r->isCompany()) {
-                    foreach ($r->participants as $p) {
-                        $roster->push(['request' => $r, 'participant' => $p]);
-                    }
-                } else {
-                    // An individual has no participant row — synthesize one from the request.
-                    $roster->push([
-                        'request'    => $r,
-                        'participant' => (object) [
-                            'nom_prenom'    => $r->nom_prenom,
-                            'cin'           => $r->cin,
-                            'training_kind' => $r->training_kind,
-                            'priority'      => 1,
-                        ],
-                    ]);
-                }
+            ->each(function (TrainingRequest $request) use ($rows) {
+                $rows->push([
+                    'request'     => $request,
+                    'participant' => (object) [
+                        'nom_prenom'    => $request->nom_prenom,
+                        'cin'           => $request->cin,
+                        'training_kind' => $request->training_kind,
+                        'priority'      => 1,
+                    ],
+                ]);
             });
 
-        return $roster;
+        // Person-level assignments, plus every participant of a company
+        // request attached as a whole.
+        TrainingParticipant::query()
+            ->select('training_participants.*')
+            ->join('training_requests', 'training_requests.id', '=', 'training_participants.training_request_id')
+            ->whereNotIn('training_requests.status', [TrainingRequest::STATUS_CANCELLED])
+            ->where(function ($query) {
+                $query->where('training_participants.planned_session_id', $this->id)
+                    ->orWhere('training_requests.planned_session_id', $this->id);
+            })
+            ->with('trainingRequest')
+            ->orderBy('training_requests.created_at')
+            ->orderBy('training_participants.priority')
+            ->orderBy('training_participants.id')
+            ->get()
+            ->each(function (TrainingParticipant $participant) use (&$rows) {
+                // Individual requests may still carry participant rows from an
+                // old company conversion: replace the synthetic row.
+                if (! $participant->trainingRequest->isCompany()) {
+                    $rows = $rows
+                        ->reject(fn (array $row) => $row['request']->id === $participant->training_request_id)
+                        ->values();
+                }
+
+                $rows->push([
+                    'request'     => $participant->trainingRequest,
+                    'participant' => $participant,
+                ]);
+            });
+
+        return $rows
+            ->sortBy(fn (array $row) => sprintf(
+                '%s-%05d-%010d',
+                $row['request']->created_at?->format('Y-m-d H:i:s') ?? '',
+                (int) ($row['participant']->priority ?? 0),
+                (int) ($row['participant']->id ?? 0)
+            ))
+            ->values();
     }
 
     /** Persons taken up to capacity (the top-ranked first). */

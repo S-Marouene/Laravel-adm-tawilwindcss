@@ -9,6 +9,7 @@ class TrainingParticipant extends Model
 {
     protected $fillable = [
         'training_request_id',
+        'planned_session_id',
         'nom_prenom',
         'cin',
         'phone',
@@ -23,6 +24,11 @@ class TrainingParticipant extends Model
     public function trainingRequest(): BelongsTo
     {
         return $this->belongsTo(TrainingRequest::class);
+    }
+
+    public function plannedSession(): BelongsTo
+    {
+        return $this->belongsTo(TrainingPlannedSession::class, 'planned_session_id');
     }
 
     // -----------------------------------------------------------------------

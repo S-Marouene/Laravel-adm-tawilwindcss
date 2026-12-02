@@ -5,6 +5,7 @@
     $canCreate = auth()->user()->can(\App\Models\TrainingPlannedSession::PERM_CREATE);
     $canEdit   = auth()->user()->can(\App\Models\TrainingPlannedSession::PERM_EDIT);
     $canDelete = auth()->user()->can(\App\Models\TrainingPlannedSession::PERM_DELETE);
+    $defaultType = $trainingTypes[0] ?? null;
 @endphp
 
 <div class="mb-6 flex items-center justify-between">
@@ -20,7 +21,7 @@
     <div class="px-6 py-4 border-b border-surface-dim dark:border-gray-700">
         <h2 class="text-sm font-bold text-on-surface dark:text-gray-100">{{ __('training.targeted_planned_add') }}</h2>
     </div>
-    <form method="POST" action="{{ route('admin.training.targeted.store') }}" class="p-6 grid grid-cols-1 md:grid-cols-6 gap-4">
+    <form id="targeted-create-form" method="POST" action="{{ route('admin.training.targeted.store') }}" class="p-6 grid grid-cols-1 md:grid-cols-6 gap-4">
         @csrf
         <div>
             <label class="block text-xs font-bold uppercase text-secondary mb-1">{{ __('training.training_type') }} <span class="text-red-500">*</span></label>
@@ -78,6 +79,16 @@
             <div id="planned-targets" class="space-y-2"></div>
             <template id="planned-target-tpl">@include('admin.training.planned-targeted._target_row', ['index'=>'__IDX__','governorates'=>$governorates,'govId'=>'','delId'=>''])</template>
         </div>
+
+        {{-- The waiting list is only shown after the ciblage is defined. --}}
+        @include('admin.training.partials._waitlist_create', [
+            'waitlist'            => $waitlist,
+            'waitlistPeopleCount' => $waitlistPeopleCount,
+            'defaultType'         => $defaultType,
+            'boxId'               => 'targeted-create-waitlist-box',
+            'territoryHint'       => true,
+            'requireTerritory'    => true,
+        ])
         <div class="md:col-span-6"><button type="submit" class="admin-add-button px-4 py-2 text-sm">{{ __('action.add') }}</button></div>
     </form>
 </div>
@@ -128,5 +139,12 @@
   add.addEventListener('click',function(){var html=tpl.innerHTML.replace(/__IDX__/g,String(idx++));var t=document.createElement('div');t.innerHTML=html.trim();var row=t.firstElementChild;wrap.appendChild(row);wire(row);});
 })();
 </script>
+
+@include('admin.training.partials._waitlist_create_script', [
+    'waitlist' => $waitlist,
+    'formId'   => 'targeted-create-form',
+    'boxId'    => 'targeted-create-waitlist-box',
+    'filterByTerritory' => true,
+])
 @endcan
 @endsection

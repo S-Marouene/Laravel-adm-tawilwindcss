@@ -7,17 +7,17 @@ use App\Models\Governorate;
 use App\Models\Service;
 use App\Models\TrainingPlannedSession;
 use App\Models\TrainingRequest;
+use App\Services\TrainingWaitlistService;
 use App\Support\AdminScope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class TrainingPlannedSessionController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, TrainingWaitlistService $waitlistService): View
     {
         $this->authorize(TrainingPlannedSession::PERM_VIEW);
         AdminScope::authorizeService(Service::SERVICE_TRAINING);
@@ -27,21 +27,8 @@ class TrainingPlannedSessionController extends Controller
 
         // Wait-listed requests per centralized type (null session, not cancelled).
         // Regional managers only see requests from their own territories.
-        $waitlist = AdminScope::apply(
-            TrainingRequest::query()
-                ->whereIn('training_type', TrainingRequest::CENTRALIZED_TYPES)
-                ->whereNull('planned_session_id')
-                ->whereNotIn('status', [TrainingRequest::STATUS_CANCELLED, TrainingRequest::STATUS_DRAFT])
-                ->with(['governorate', 'delegation', 'participants'])
-                ->latest(),
-        )
-            ->get()
-            ->groupBy('training_type');
-
-        // A company request represents one person per participant row.
-        $waitlistPeopleCount = $waitlist->map(fn ($requests) => $requests->sum(
-            fn (TrainingRequest $tr) => $tr->isCompany() ? max(1, $tr->participants->count()) : 1
-        ));
+        $waitlist            = $waitlistService->groupedByType(TrainingRequest::CENTRALIZED_TYPES);
+        $waitlistPeopleCount = $waitlistService->peopleCounts($waitlist);
 
         $governorates         = Governorate::forSelect();
         $defaultGovernorateId = Governorate::benArousId();
@@ -52,7 +39,7 @@ class TrainingPlannedSessionController extends Controller
         ));
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, TrainingWaitlistService $waitlistService): RedirectResponse
     {
         $this->authorize(TrainingPlannedSession::PERM_CREATE);
         AdminScope::authorizeService(Service::SERVICE_TRAINING);
@@ -63,16 +50,17 @@ class TrainingPlannedSessionController extends Controller
         $data['governorate_id'] = $data['governorate_id'] ?? Governorate::benArousId();
         $data['is_active'] = $request->has('is_active') ? $request->boolean('is_active') : true;
 
-        // Wait-listed requests of the same type are attached at creation time.
-        $assignIds = $this->validatedWaitlistIds($request, $data['training_type']);
+        // Checked waiting-list persons of the same type are attached at creation time.
+        $selections = $waitlistService->selections($request);
 
-        DB::transaction(function () use ($data, $assignIds) {
+        DB::transaction(function () use ($data, $selections, $waitlistService) {
             $session = TrainingPlannedSession::create($data);
 
-            if ($assignIds) {
-                TrainingRequest::whereIn('id', $assignIds)
-                    ->update(['planned_session_id' => $session->id]);
-            }
+            $waitlistService->attachToSession(
+                $session,
+                $selections['request_ids'],
+                $selections['participant_ids']
+            );
         });
 
         return redirect()->route('admin.training.planned.index')
@@ -110,13 +98,13 @@ class TrainingPlannedSessionController extends Controller
             ->with('success', __('training.planned_updated'));
     }
 
-    public function destroy(TrainingPlannedSession $plannedSession): RedirectResponse
+    public function destroy(TrainingPlannedSession $plannedSession, TrainingWaitlistService $waitlistService): RedirectResponse
     {
         $this->authorize(TrainingPlannedSession::PERM_DELETE);
         AdminScope::authorizeService(Service::SERVICE_TRAINING);
 
-        // Detach linked requests (they fall back to the wait list)
-        TrainingRequest::where('planned_session_id', $plannedSession->id)->update(['planned_session_id' => null]);
+        // Detach linked requests and persons (they fall back to the wait list)
+        $waitlistService->detachSession($plannedSession);
 
         $plannedSession->delete();
 
@@ -125,7 +113,7 @@ class TrainingPlannedSessionController extends Controller
     }
 
     /** Assign a wait-listed request to a session. */
-    public function assign(Request $request): RedirectResponse
+    public function assign(Request $request, TrainingWaitlistService $waitlistService): RedirectResponse
     {
         $this->authorize(TrainingPlannedSession::PERM_EDIT);
         AdminScope::authorizeService(Service::SERVICE_TRAINING);
@@ -154,7 +142,7 @@ class TrainingPlannedSessionController extends Controller
             return back()->withErrors(['planned_session_id' => __('training.planned_session_unavailable')]);
         }
 
-        $tr->update(['planned_session_id' => $session->id]);
+        $waitlistService->attachRequestId($tr, $session);
 
         return redirect()->route('admin.training.planned.index')
             ->with('success', __('training.planned_assigned'));
@@ -172,47 +160,7 @@ class TrainingPlannedSessionController extends Controller
         return $data;
     }
 
-    /**
-     * Requests checked in the "create" wait-list panel must still be eligible
-     * at submit time: same type, no session yet, submitted and in scope.
-     *
-     * @return array<int, int>
-     */
-    private function validatedWaitlistIds(Request $request, string $trainingType): array
-    {
-        $validated = $request->validate([
-            'assign_requests'    => ['nullable', 'array'],
-            'assign_requests.*'  => ['integer', 'distinct'],
-        ]);
-
-        $ids = array_values(array_unique(
-            array_map('intval', $validated['assign_requests'] ?? [])
-        ));
-
-        if (! $ids) {
-            return [];
-        }
-
-        $eligible = AdminScope::apply(
-            TrainingRequest::query()
-                ->whereIn('id', $ids)
-                ->where('training_type', $trainingType)
-                ->whereNull('planned_session_id')
-                ->whereNotIn('status', [TrainingRequest::STATUS_CANCELLED, TrainingRequest::STATUS_DRAFT])
-        )
-            ->pluck('id')
-            ->map(fn ($id) => (int) $id)
-            ->all();
-
-        if (count($eligible) !== count($ids)) {
-            throw ValidationException::withMessages([
-                'assign_requests' => __('training.planned_waitlist_invalid'),
-            ]);
-        }
-
-        return $ids;
-    }
-
+    /** Session fields submitted by the create/edit form. */
     private function validated(Request $request): array
     {
         return $request->validate([

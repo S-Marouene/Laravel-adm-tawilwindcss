@@ -8,6 +8,7 @@ use App\Models\Governorate;
 use App\Models\Service;
 use App\Models\TrainingPlannedSession;
 use App\Models\TrainingRequest;
+use App\Services\TrainingWaitlistService;
 use App\Support\AdminScope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,7 +19,7 @@ use Illuminate\View\View;
 
 class TrainingTargetedPlannedSessionController extends Controller
 {
-    public function index(): View
+    public function index(TrainingWaitlistService $waitlistService): View
     {
         $this->authorize(TrainingPlannedSession::PERM_VIEW);
         AdminScope::authorizeService(Service::SERVICE_TRAINING);
@@ -29,22 +30,32 @@ class TrainingTargetedPlannedSessionController extends Controller
             ->get()
             ->groupBy('training_type');
 
+        $trainingTypes = $this->targetedTypes();
+
+        // Non-centralized formations also have a waiting list; show it in the
+        // create form so people can be attached immediately.
+        $waitlist            = $waitlistService->groupedByType($trainingTypes);
+        $waitlistPeopleCount = $waitlistService->peopleCounts($waitlist);
+
         return view('admin.training.planned-targeted.index', [
             'sessionsByType'       => $sessions,
             'governorates'         => Governorate::with('delegations')->orderBy('id')->get(),
             'governoratesForSelect'=> Governorate::forSelect(),
             'delegationsMap'       => Governorate::delegationsMap(),
-            'trainingTypes'        => $this->targetedTypes(),
+            'trainingTypes'        => $trainingTypes,
+            'waitlist'             => $waitlist,
+            'waitlistPeopleCount'  => $waitlistPeopleCount,
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, TrainingWaitlistService $waitlistService): RedirectResponse
     {
         $this->authorize(TrainingPlannedSession::PERM_CREATE);
         AdminScope::authorizeService(Service::SERVICE_TRAINING);
 
         $validated = $this->validated($request);
         $targets = $this->validatedTargets($request);
+        $selections = $waitlistService->selections($request);
         $data = $this->normalizeDates($validated);
         $data['created_by'] = auth()->id();
         $data['status'] = $data['status'] ?? TrainingPlannedSession::STATUS_PLANNED;
@@ -54,9 +65,23 @@ class TrainingTargetedPlannedSessionController extends Controller
         $data['place_delegation_id'] = ! empty($data['place_delegation_id']) ? $data['place_delegation_id'] : null;
         $this->assertPlaceDelegation($data['governorate_id'], $data['place_delegation_id']);
 
-        DB::transaction(function () use ($data, $targets) {
+        // The waiting list follows the ciblage; without ciblage it follows the
+        // place chosen for the session.
+        $territorialFilter = $targets ?: [[
+            'governorate_id' => (int) $data['governorate_id'],
+            'delegation_id'  => $data['place_delegation_id'] ? (int) $data['place_delegation_id'] : null,
+        ]];
+
+        DB::transaction(function () use ($data, $targets, $selections, $waitlistService, $territorialFilter) {
             $session = TrainingPlannedSession::create($data);
             $this->syncTargets($session, $targets);
+
+            $waitlistService->attachToSession(
+                $session,
+                $selections['request_ids'],
+                $selections['participant_ids'],
+                $territorialFilter
+            );
         });
 
         return redirect()->route('admin.training.targeted.index')->with('success', __('training.targeted_planned_created'));
@@ -101,13 +126,13 @@ class TrainingTargetedPlannedSessionController extends Controller
         return redirect()->route('admin.training.targeted.index')->with('success', __('training.targeted_planned_updated'));
     }
 
-    public function destroy(TrainingPlannedSession $plannedSession): RedirectResponse
+    public function destroy(TrainingPlannedSession $plannedSession, TrainingWaitlistService $waitlistService): RedirectResponse
     {
         $this->authorize(TrainingPlannedSession::PERM_DELETE);
         AdminScope::authorizeService(Service::SERVICE_TRAINING);
         abort_unless($this->isTargeted($plannedSession), 404);
 
-        TrainingRequest::where('planned_session_id', $plannedSession->id)->update(['planned_session_id' => null]);
+        $waitlistService->detachSession($plannedSession);
         $plannedSession->delete();
 
         return redirect()->route('admin.training.targeted.index')->with('success', __('training.targeted_planned_deleted'));

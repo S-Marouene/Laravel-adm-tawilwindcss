@@ -473,9 +473,11 @@ test('the create form shows the wait-list count with every request pre-checked',
     $this->actingAs($centrale)->get(route('admin.training.planned.index'))
         ->assertOk()
         ->assertSee(__('training.planned_waitlist_create_title'))
+        ->assertSee('data-require-territory="0"', false)
+        ->assertDontSee(__('training.planned_waitlist_await_ciblage'))
         ->assertSee('data-people-count="1"', false)
-        ->assertSee('name="assign_requests[]"', false)
-        ->assertSee('value="' . $request->id . '"', false)
+        ->assertSee('name="assign_people[]"', false)
+        ->assertSee('value="request:' . $request->id . '"', false)
         ->assertSee('checked', false);
 });
 
@@ -487,12 +489,14 @@ test('the create form counts and lists every person of a company wait-list reque
         'status'         => TrainingRequest::STATUS_COMPLETED,
         'training_type'  => 'prevention_level1',
         'depositor_type' => TrainingRequest::DEPOSITOR_COMPANY,
+        'company_name'   => 'Safety Corp',
         'nom_prenom'     => 'Company Contact',
         'cin'            => '55555555',
     ]);
 
+    $participants = [];
     foreach (['First Person', 'Second Person'] as $name) {
-        TrainingParticipant::create([
+        $participants[] = TrainingParticipant::create([
             'training_request_id' => $request->id,
             'nom_prenom'          => $name,
             'cin'                 => '66666666',
@@ -504,7 +508,195 @@ test('the create form counts and lists every person of a company wait-list reque
         ->assertSee('data-people-count="2"', false)
         ->assertSee('First Person')
         ->assertSee('Second Person')
-        ->assertSee('value="' . $request->id . '"', false);
+        ->assertSee('Safety Corp')
+        ->assertSee(__('training.planned_waitlist_company'))
+        ->assertSee('name="assign_people[]"', false)
+        ->assertSee('value="person:' . $participants[0]->id . '"', false)
+        ->assertSee('value="person:' . $participants[1]->id . '"', false);
+});
+
+test('creating a targeted planned session can attach checked waiting-list persons', function () {
+    $centrale    = trainingStaff('centrale', $this->trainingService);
+    [$governorate, $delegation] = citizenTerritory();
+
+    $request = TrainingRequest::create([
+        'user_id'        => $centrale->id,
+        'status'         => TrainingRequest::STATUS_COMPLETED,
+        'training_type'  => 'first_aid',
+        'governorate_id' => $governorate->id,
+        'delegation_id'  => $delegation->id,
+        'nom_prenom'     => 'Targeted Wait',
+        'cin'            => '77777777',
+        'notes'          => 'Disponible le matin',
+    ]);
+
+    $this->actingAs($centrale)->get(route('admin.training.targeted.index'))
+        ->assertOk()
+        ->assertSee(__('training.planned_waitlist_create_title'))
+        ->assertSee(__('training.planned_waitlist_await_ciblage'))
+        ->assertSee('data-require-territory="1"', false)
+        ->assertSee('Targeted Wait')
+        ->assertSee('Disponible le matin')
+        ->assertSee('data-waitlist-gov="' . $governorate->id . '"', false)
+        ->assertSee('data-waitlist-del="' . $delegation->id . '"', false)
+        ->assertSee('value="request:' . $request->id . '"', false);
+
+    $this->actingAs($centrale)->post(route('admin.training.targeted.store'), [
+        'training_type'       => 'first_aid',
+        'governorate_id'      => $governorate->id,
+        'place_delegation_id' => $delegation->id,
+        'starts_at'           => '2027-01-15',
+        'assign_people'       => ['request:' . $request->id],
+    ])->assertRedirect(route('admin.training.targeted.index'));
+
+    $session = TrainingPlannedSession::firstOrFail();
+    expect($request->fresh()->planned_session_id)->toBe($session->id);
+});
+
+test('a targeted session rejects waiting persons outside its territorial ciblage', function () {
+    $centrale = trainingStaff('centrale', $this->trainingService);
+    [$governorate, $delegation] = citizenTerritory();
+
+    $otherDelegation = Delegation::create([
+        'governorate_id' => $governorate->id,
+        'name_ar'        => 'أخرى',
+        'name_fr'        => 'Autre délégation',
+        'name_en'        => 'Other delegation',
+    ]);
+
+    $request = TrainingRequest::create([
+        'user_id'        => $centrale->id,
+        'status'         => TrainingRequest::STATUS_COMPLETED,
+        'training_type'  => 'first_aid',
+        'governorate_id' => $governorate->id,
+        'delegation_id'  => $delegation->id,
+        'nom_prenom'     => 'Outside Target',
+        'cin'            => '12121212',
+    ]);
+
+    $this->actingAs($centrale)->post(route('admin.training.targeted.store'), [
+        'training_type'       => 'first_aid',
+        'governorate_id'      => $governorate->id,
+        'place_delegation_id' => $delegation->id,
+        'starts_at'           => '2027-01-15',
+        'targets'             => [[
+            'governorate_id' => $governorate->id,
+            'delegation_id'  => $otherDelegation->id,
+        ]],
+        'assign_people'       => ['request:' . $request->id],
+    ])->assertSessionHasErrors('assign_requests');
+
+    expect(TrainingPlannedSession::exists())->toBeFalse()
+        ->and($request->fresh()->planned_session_id)->toBeNull();
+});
+
+test('a targeted session accepts waiting persons inside its territorial ciblage', function () {
+    $centrale = trainingStaff('centrale', $this->trainingService);
+    [$governorate, $delegation] = citizenTerritory();
+
+    $request = TrainingRequest::create([
+        'user_id'        => $centrale->id,
+        'status'         => TrainingRequest::STATUS_COMPLETED,
+        'training_type'  => 'first_aid',
+        'governorate_id' => $governorate->id,
+        'delegation_id'  => $delegation->id,
+        'nom_prenom'     => 'Inside Target',
+        'cin'            => '13131313',
+    ]);
+
+    $this->actingAs($centrale)->post(route('admin.training.targeted.store'), [
+        'training_type'       => 'first_aid',
+        // The place can be elsewhere; the ciblage decides who can be attached.
+        'governorate_id'      => $governorate->id,
+        'starts_at'           => '2027-01-15',
+        'targets'             => [[
+            'governorate_id' => $governorate->id,
+            'delegation_id'  => $delegation->id,
+        ]],
+        'assign_people'       => ['request:' . $request->id],
+    ])->assertRedirect(route('admin.training.targeted.index'));
+
+    expect($request->fresh()->planned_session_id)->not->toBeNull();
+});
+
+test('creating a planned session attaches only the checked persons of a company', function () {
+    $centrale = trainingStaff('centrale', $this->trainingService);
+
+    $request = TrainingRequest::create([
+        'user_id'        => $centrale->id,
+        'status'         => TrainingRequest::STATUS_COMPLETED,
+        'training_type'  => 'prevention_level1',
+        'depositor_type' => TrainingRequest::DEPOSITOR_COMPANY,
+        'company_name'   => 'Split Corp',
+        'nom_prenom'     => 'Company Contact',
+        'cin'            => '88888888',
+    ]);
+
+    $first = TrainingParticipant::create([
+        'training_request_id' => $request->id,
+        'nom_prenom'          => 'Selected Person',
+        'cin'                 => '99999991',
+    ]);
+    $second = TrainingParticipant::create([
+        'training_request_id' => $request->id,
+        'nom_prenom'          => 'Still Waiting',
+        'cin'                 => '99999992',
+    ]);
+
+    $this->actingAs($centrale)->post(route('admin.training.planned.store'), [
+        'training_type'  => 'prevention_level1',
+        'starts_at'      => '2027-01-15',
+        'assign_people'  => ['person:' . $first->id],
+    ])->assertRedirect(route('admin.training.planned.index'));
+
+    $session = TrainingPlannedSession::firstOrFail();
+
+    expect($first->fresh()->planned_session_id)->toBe($session->id)
+        ->and($second->fresh()->planned_session_id)->toBeNull()
+        ->and($request->fresh()->planned_session_id)->toBeNull()
+        ->and($session->seatsTaken())->toBe(1);
+
+    // The remaining person stays visible in the waiting list.
+    $this->actingAs($centrale)->get(route('admin.training.planned.index'))
+        ->assertOk()
+        ->assertSee('Still Waiting')
+        ->assertDontSee('value="person:' . $first->id . '"', false);
+});
+
+test('a company request selected as a whole attaches every participant', function () {
+    $centrale = trainingStaff('centrale', $this->trainingService);
+
+    $request = TrainingRequest::create([
+        'user_id'        => $centrale->id,
+        'status'         => TrainingRequest::STATUS_COMPLETED,
+        'training_type'  => 'prevention_level1',
+        'depositor_type' => TrainingRequest::DEPOSITOR_COMPANY,
+        'company_name'   => 'Whole Corp',
+        'nom_prenom'     => 'Whole Corp',
+        'cin'            => '11112222',
+    ]);
+
+    $names = ['Whole One', 'Whole Two'];
+    foreach ($names as $index => $name) {
+        TrainingParticipant::create([
+            'training_request_id' => $request->id,
+            'nom_prenom'          => $name,
+            'cin'                 => '2222333' . $index,
+        ]);
+    }
+
+    $this->actingAs($centrale)->post(route('admin.training.planned.store'), [
+        'training_type' => 'prevention_level1',
+        'starts_at'     => '2027-01-15',
+        'assign_people' => ['request:' . $request->id],
+    ])->assertRedirect(route('admin.training.planned.index'));
+
+    $session = TrainingPlannedSession::firstOrFail();
+
+    expect($request->fresh()->planned_session_id)->toBe($session->id)
+        ->and($request->fresh()->participants()->whereNull('planned_session_id')->count())->toBe(0)
+        ->and($session->seatsTaken())->toBe(2)
+        ->and($session->personRoster()->pluck('participant.nom_prenom')->all())->toBe($names);
 });
 
 test('a targeted planned session requires a place chosen by the manager', function () {
