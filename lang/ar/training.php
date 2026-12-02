@@ -275,6 +275,7 @@ return [
     'training_start_date'     => 'تاريخ الانطلاق',
     'training_start_time'     => 'ساعة الانطلاق',
     'training_duration_days'  => 'المدة (بالأيام)',
+    'training_end_date'       => 'تاريخ الانتهاء',
     'attendance_title'        => 'الحضور اليومي',
     'session_date'            => 'تاريخ الجلسة',
     'attendance'              => 'الحضور',

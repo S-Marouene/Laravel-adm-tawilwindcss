@@ -263,6 +263,7 @@ return [
     'training_start_date'    => 'Date de début',
     'training_start_time'    => 'Heure de début',
     'training_duration_days' => 'Durée (jours)',
+    'training_end_date'      => 'Date de fin',
     'attendance_title'       => 'Présences quotidiennes',
     'session_date'           => 'Date de la séance',
     'attendance'             => 'Présence',

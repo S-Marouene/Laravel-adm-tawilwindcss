@@ -1398,22 +1398,29 @@
                         <h3 class="text-headline-sm font-headline-sm text-on-surface">{{ __('training.schedule_title') }}</h3>
                     </div>
                     <div class="p-5 md:p-6 space-y-4">
-                        @if ($tr->training_start_date)
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        @php $schedule = \App\Support\TrainingSchedule::fromRequest($tr); @endphp
+                        @if ($tr->training_start_date || $schedule->start)
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                             <div class="bg-surface-container-low/60 border border-surface-dim rounded p-3">
                                 <span class="block text-[10px] uppercase tracking-wider font-bold text-secondary">{{ __('training.training_start_date') }}</span>
-                                <span class="block text-xs font-bold text-on-surface mt-0.5">{{ $tr->training_start_date->format('d/m/Y') }}</span>
+                                <span class="block text-xs font-bold text-on-surface mt-0.5">{{ $schedule->formattedStart() ?? $tr->training_start_date?->format('d/m/Y') }}</span>
                             </div>
+                            @if ($schedule->end)
+                            <div class="bg-surface-container-low/60 border border-surface-dim rounded p-3">
+                                <span class="block text-[10px] uppercase tracking-wider font-bold text-secondary">{{ __('training.training_end_date') }}</span>
+                                <span class="block text-xs font-bold text-on-surface mt-0.5">{{ $schedule->formattedEnd() }}</span>
+                            </div>
+                            @endif
                             @if ($tr->training_start_time)
                             <div class="bg-surface-container-low/60 border border-surface-dim rounded p-3">
                                 <span class="block text-[10px] uppercase tracking-wider font-bold text-secondary">{{ __('training.training_start_time') }}</span>
                                 <span class="block text-xs font-bold text-on-surface mt-0.5" dir="ltr">{{ $tr->training_start_time->format('H:i') }}</span>
                             </div>
                             @endif
-                            @if ($tr->training_duration_days)
+                            @if ($schedule->durationDays)
                             <div class="bg-surface-container-low/60 border border-surface-dim rounded p-3">
                                 <span class="block text-[10px] uppercase tracking-wider font-bold text-secondary">{{ __('training.training_duration_days') }}</span>
-                                <span class="block text-xs font-bold text-on-surface mt-0.5">{{ $tr->training_duration_days }} {{ __('training.fee_weeks') }}</span>
+                                <span class="block text-xs font-bold text-on-surface mt-0.5">{{ $schedule->durationDays }}</span>
                             </div>
                             @endif
                         </div>
