@@ -536,7 +536,8 @@ class TrainingController extends Controller
             'pickup_governorate_id' => ['nullable', 'integer', 'exists:governorates,id'],
             'pickup_delegation_id'  => ['nullable', 'integer', 'exists:delegations,id'],
             'valid_until'           => ['nullable', 'date', 'after_or_equal:today'],
-            'certificate_number'    => ['nullable', 'string', 'max:50'],
+            'note.fr'               => ['nullable', 'string', 'max:2000'],
+            'note.ar'               => ['nullable', 'string', 'max:2000'],
         ]);
 
         if (empty($validated['pickup_governorate_id'])) {
@@ -550,7 +551,7 @@ class TrainingController extends Controller
             return back()->withErrors(['pickup_delegation_id' => 'The selected delegation does not belong to the selected governorate.']);
         }
 
-        $certRef = $validated['certificate_number'] ?: TrainingRequest::makeReference($trainingRequest);
+        $certRef = TrainingRequest::makeReference($trainingRequest);
 
         $trainingRequest->update([
             'cert_status'           => TrainingRequest::CERT_STATUS_READY,
@@ -567,7 +568,7 @@ class TrainingController extends Controller
             'post_tracking'         => null,
         ]);
 
-        $trainingRequest->logEvent('certificate_issued', null, [
+        $trainingRequest->logEvent('certificate_issued', $validated['note'] ?? null, [
             'certificate_number' => $certRef,
             'method'             => $validated['delivery_method'],
         ]);

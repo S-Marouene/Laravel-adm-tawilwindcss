@@ -663,18 +663,48 @@
                                 </div>
                             </div>
                         @elseif ($tr->hasCertificate())
-                            <dl class="space-y-2 text-xs">
-                                <div class="flex justify-between gap-3">
-                                    <dt class="text-secondary font-medium">{{ __('training.certificate_number') }}</dt>
-                                    <dd class="text-on-surface font-mono font-bold">{{ $tr->certificate_number }}</dd>
+                            @php
+                                $certOffice = $tr->pickupOffice();
+                                $certPlace = $certOffice?->name ?? $certOffice?->name_fr ?? $certOffice?->name_ar ?? '—';
+                                $officeDetails = $certOffice?->officeDetails() ?? [];
+                                $certStatusLabel = match($tr->cert_status) {
+                                    \App\Models\TrainingRequest::CERT_STATUS_COLLECTED => __('training.cert_status_collected'),
+                                    default => __('training.cert_status_ready'),
+                                };
+                                $certStatusCls = $tr->cert_status === \App\Models\TrainingRequest::CERT_STATUS_COLLECTED ? 'bg-amber-100 text-amber-800' : 'bg-amber-500 text-white';
+                            @endphp
+                            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-surface-dim text-secondary">{{ __('training.delivery_method_pickup') }}</span>
+                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded {{ $certStatusCls }}">{{ $certStatusLabel }}</span>
                                 </div>
-                                @if ($tr->delivery_method)
-                                <div class="flex justify-between gap-3">
-                                    <dt class="text-secondary font-medium">{{ __('training.delivery_title') }}</dt>
-                                    <dd class="text-on-surface">{{ __('training.delivery_method_' . $tr->delivery_method) }}</dd>
-                                </div>
+                                @if($tr->certificate_number)
+                                    <span class="text-[11px] text-secondary">{{ __('training.certificate_number') }}: <span class="font-mono font-bold text-on-surface" dir="ltr">{{ $tr->certificate_number }}</span></span>
                                 @endif
-                            </dl>
+                            </div>
+
+                            @if ($tr->isPickup() && $tr->cert_status === \App\Models\TrainingRequest::CERT_STATUS_COLLECTED)
+                            <div class="flex items-start gap-2 bg-amber-50 border border-amber-200 p-3 rounded text-xs mb-3 dark:bg-amber-900/10 dark:border-amber-800/40">
+                                <span class="material-symbols-outlined text-amber-600 dark:text-amber-400 text-base mt-px" aria-hidden="true">check_circle</span>
+                                <div>
+                                    <span class="font-bold text-amber-900 dark:text-amber-200 block">{{ __('training.certificate_collected_banner') }}</span>
+                                    @if ($tr->delivered_at)
+                                    <span class="block text-amber-700 dark:text-amber-300/80 text-[11px] mt-1">{{ __('training.certificate_collected_on') }}: <strong>{{ $tr->delivered_at->format('d/m/Y') }}</strong></span>
+                                    @endif
+                                </div>
+                            </div>
+                            @else
+                            <div class="flex items-start gap-2 bg-amber-50 border border-amber-200 p-3 rounded text-xs mb-3">
+                                <span class="material-symbols-outlined text-amber-700 text-base mt-px" aria-hidden="true">storefront</span>
+                                <div>
+                                    <span class="font-bold text-amber-900 block">{{ __('training.certificate_pickup_text', ['place' => $certPlace]) }}</span>
+                                    @if ($officeDetails['address'] ?? null)<span class="block text-secondary text-[11px] mt-1"><span class="material-symbols-outlined text-[13px] align-[-2px]" aria-hidden="true">location_on</span> {{ $officeDetails['address'] }}</span>@endif
+                                    @if ($officeDetails['phone'] ?? null)<span class="block text-secondary text-[11px] mt-0.5"><a class="inline-flex items-center gap-1 font-mono font-bold text-amber-900 hover:text-amber-700" href="tel:{{ preg_replace('/[^0-9+]/', '', $officeDetails['phone']) }}" dir="ltr"><span class="material-symbols-outlined text-[13px] align-[-2px]" aria-hidden="true">call</span>{{ $officeDetails['phone'] }}</a></span>@endif
+                                    @if ($officeDetails['hours'] ?? null)<span class="block text-secondary text-[11px] mt-0.5"><span class="material-symbols-outlined text-[13px] align-[-2px]" aria-hidden="true">schedule</span> {{ $officeDetails['hours'] }}</span>@endif
+                                    <span class="block text-secondary text-[11px] mt-1 font-semibold">{{ __('training.certificate_pickup_id_note') }}@if ($tr->issued_at) — {{ __('training.certificate_issued_on') }} {{ $tr->issued_at->format('d/m/Y') }}@endif</span>
+                                </div>
+                            </div>
+                            @endif
                         @endif
                     </div>
                 </section>
