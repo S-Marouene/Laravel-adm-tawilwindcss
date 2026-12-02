@@ -27,6 +27,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'admin' => \App\Http\Middleware\AdminMiddleware::class,
+            'formateur' => \App\Http\Middleware\FormateurMiddleware::class,
         ]);
 
         // Trust proxy headers so HTTPS/preview-proxy URLs work (fixed paths for assets)
@@ -34,6 +35,11 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(prepend: [
             \App\Http\Middleware\LocalizationMiddleware::class,
+        ]);
+
+        // Temporary trainer accounts may only reach the formateur portal.
+        $middleware->web(append: [
+            \App\Http\Middleware\RestrictFormateurAccess::class,
         ]);
 
         // Exclude user_locale from encryption so JS-set cookies are readable

@@ -16,6 +16,7 @@ use App\Http\Controllers\RescueCertificateController;
 use App\Http\Controllers\BuildingWorksDeclarationController;
 use App\Http\Controllers\SpecialInterventionController;
 use App\Http\Controllers\TrainingController;
+use App\Http\Controllers\FormateurAttendanceController;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\App;
@@ -289,6 +290,15 @@ Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+});
+
+// ── Temporary trainer portal ──────────────────────────────────────────────
+// A trainer account only sees the formations it is attached to.
+Route::middleware(['auth', 'formateur'])->prefix('formateur')->name('formateur.')->group(function () {
+    Route::get('/', [FormateurAttendanceController::class, 'index'])->name('index');
+    Route::get('/sessions/{plannedSession}', [FormateurAttendanceController::class, 'show'])->name('sessions.show');
+    Route::post('/sessions/{plannedSession}', [FormateurAttendanceController::class, 'save'])->name('sessions.save');
+    Route::delete('/sessions/{plannedSession}', [FormateurAttendanceController::class, 'clear'])->name('sessions.clear');
 });
 
 // ── Notification API ──────────────────────────────────────────────────────

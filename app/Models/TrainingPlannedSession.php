@@ -89,6 +89,18 @@ class TrainingPlannedSession extends Model
         return $this->hasMany(TrainingRequest::class, 'planned_session_id');
     }
 
+    /** Trainers recorded on this formation, each with a temporary account. */
+    public function trainerAccounts(): HasMany
+    {
+        return $this->hasMany(TrainingSessionTrainer::class, 'training_planned_session_id')->orderBy('id');
+    }
+
+    /** Daily attendance rows of the official roster. */
+    public function attendances(): HasMany
+    {
+        return $this->hasMany(TrainingPlannedAttendance::class, 'training_planned_session_id');
+    }
+
     /** Persons attached individually (company deposits can be split). */
     public function assignedParticipants(): HasMany
     {

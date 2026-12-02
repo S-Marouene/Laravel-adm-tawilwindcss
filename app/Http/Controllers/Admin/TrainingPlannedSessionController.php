@@ -47,7 +47,7 @@ class TrainingPlannedSessionController extends Controller
         AdminScope::authorizeService(Service::SERVICE_TRAINING);
         abort_unless($plannedSession->isCentralized(), 404);
 
-        $plannedSession->load(['governorate', 'placeDelegation']);
+        $plannedSession->load(['governorate', 'placeDelegation', 'trainerAccounts']);
 
         return view('admin.training.planned.show', [
             'session'      => $plannedSession,

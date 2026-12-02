@@ -22,6 +22,7 @@ class UserController extends Controller
         $this->authorize('view users');
 
         $users = User::with(['roles', 'territories.governorate', 'territories.delegation', 'services'])
+            ->whereDoesntHave('roles', fn ($query) => $query->where('name', 'formateur'))
             ->latest()
             ->paginate(15);
 
@@ -48,7 +49,7 @@ class UserController extends Controller
             'name'     => ['required', 'string', 'max:255'],
             'email'    => ['required', 'string', 'email', 'max:255', 'unique:users'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
-            'role'     => ['nullable', 'string', 'exists:roles,name'],
+            'role'     => ['nullable', 'string', Rule::exists('roles', 'name')->whereNot('name', 'formateur')],
             'services' => ['nullable', 'array'],
             'services.*' => ['integer', 'exists:services,id'],
             // Direct overrides for the centralized formation planning (on top of the role)
@@ -86,6 +87,7 @@ class UserController extends Controller
     public function edit(User $user)
     {
         $this->authorize('edit users');
+        $this->guardTemporaryUser($user);
 
         $roles              = $this->availableRoles();
         $currentRole        = $user->roles->first()?->name;
@@ -103,12 +105,13 @@ class UserController extends Controller
     public function update(Request $request, User $user)
     {
         $this->authorize('edit users');
+        $this->guardTemporaryUser($user);
 
         $validated = $request->validate([
             'name'     => ['required', 'string', 'max:255'],
             'email'    => ['required', 'string', 'email', 'max:255', 'unique:users,email,' . $user->id],
             'password' => ['nullable', 'string', 'min:8', 'confirmed'],
-            'role'     => ['nullable', 'string', 'exists:roles,name'],
+            'role'     => ['nullable', 'string', Rule::exists('roles', 'name')->whereNot('name', 'formateur')],
             'services' => ['nullable', 'array'],
             'services.*' => ['integer', 'exists:services,id'],
             'permissions'   => ['nullable', 'array'],
@@ -147,6 +150,7 @@ class UserController extends Controller
     public function destroy(User $user)
     {
         $this->authorize('delete users');
+        $this->guardTemporaryUser($user);
 
         if ($user->id === auth()->id()) {
             return back()->with('error', 'You cannot delete yourself.');
@@ -175,13 +179,25 @@ class UserController extends Controller
 
     private function availableRoles()
     {
-        $query = Role::orderBy('name');
+        // "formateur" accounts are generated automatically from a formation's
+        // trainer list; they must never be granted manually.
+        $query = Role::where('name', '!=', 'formateur')->orderBy('name');
 
         if (! auth()->user()->hasRole('super-admin')) {
             $query->where('name', '!=', 'super-admin');
         }
 
         return $query->get();
+    }
+
+    /** Temporary trainer accounts are managed from the formation, not here. */
+    private function guardTemporaryUser(User $user): void
+    {
+        abort_if(
+            $user->isFormateur(),
+            403,
+            __('training.formateur_restricted')
+        );
     }
 
     /**

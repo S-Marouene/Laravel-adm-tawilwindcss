@@ -23,7 +23,9 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\BuildingWorksDeclarationController as AdminBuildingWorksDeclarationController;
 use App\Http\Controllers\Admin\SpecialInterventionController as AdminSpecialInterventionController;
 use App\Http\Controllers\Admin\TrainingController as AdminTrainingController;
+use App\Http\Controllers\Admin\TrainingAttendanceController as AdminTrainingAttendanceController;
 use App\Http\Controllers\Admin\TrainingPlannedSessionController as AdminTrainingPlannedSessionController;
+use App\Http\Controllers\Admin\TrainingSessionRosterController as AdminTrainingSessionRosterController;
 use App\Http\Controllers\Admin\TrainingTargetedPlannedSessionController as AdminTrainingTargetedPlannedSessionController;
 use Illuminate\Support\Facades\Route;
 
@@ -204,6 +206,18 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified', 'admin']
         Route::delete('/{plannedSession}', [AdminTrainingPlannedSessionController::class, 'destroy'])->name('destroy');
         Route::post('/assign', [AdminTrainingPlannedSessionController::class, 'assign'])->name('assign');
     });
+
+    // Shared formation actions: revert a person to the wait list + attendance.
+    Route::post('training/sessions/{plannedSession}/revert', [AdminTrainingSessionRosterController::class, 'revert'])
+        ->name('training.roster.revert');
+    Route::get('training/sessions/{plannedSession}/attendance', [AdminTrainingAttendanceController::class, 'show'])
+        ->name('training.attendance.show');
+    Route::post('training/sessions/{plannedSession}/attendance', [AdminTrainingAttendanceController::class, 'save'])
+        ->name('training.attendance.save');
+    Route::delete('training/sessions/{plannedSession}/attendance', [AdminTrainingAttendanceController::class, 'clear'])
+        ->name('training.attendance.clear');
+    Route::post('training/sessions/{plannedSession}/trainers/{trainer}/password', [AdminTrainingAttendanceController::class, 'regeneratePassword'])
+        ->name('training.trainers.regenerate');
 
     // Targeted planned formations (non-centralized) — territorial targeting
     Route::prefix('training/targeted')->name('training.targeted.')->group(function () {

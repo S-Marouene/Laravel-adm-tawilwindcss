@@ -51,9 +51,21 @@
         </p>
     </div>
     @if ($canEdit)
-        <a href="{{ route($isTargeted ? 'admin.training.targeted.edit' : 'admin.training.planned.edit', $session) }}"
+        <div class="flex flex-wrap items-center gap-2">
+            <a href="{{ route('admin.training.attendance.show', $session) }}"
+               class="inline-flex items-center gap-1 px-4 py-2 text-sm font-semibold bg-gov-600 text-white rounded-xl hover:bg-gov-700">
+                <span class="material-symbols-outlined text-base" aria-hidden="true">fact_check</span>
+                {{ __('training.attendance_edit_sheet') }}
+            </a>
+            <a href="{{ route($isTargeted ? 'admin.training.targeted.edit' : 'admin.training.planned.edit', $session) }}"
+               class="px-4 py-2 text-sm font-semibold bg-surface-container-lowest dark:bg-gray-900/50 border border-surface-dim dark:border-gray-600 rounded-xl hover:bg-surface-container">
+                {{ __('action.edit') }}
+            </a>
+        </div>
+    @else
+        <a href="{{ route('admin.training.attendance.show', $session) }}"
            class="px-4 py-2 text-sm font-semibold bg-surface-container-lowest dark:bg-gray-900/50 border border-surface-dim dark:border-gray-600 rounded-xl hover:bg-surface-container">
-            {{ __('action.edit') }}
+            {{ __('training.attendance_edit_sheet') }}
         </a>
     @endif
 </div>
@@ -82,23 +94,78 @@
     </div>
 </div>
 
-{{-- Trainers already recorded --}}
-@if ($session->hasTrainers())
+{{-- Trainers already recorded + temporary accounts --}}
+@if ($session->hasTrainers() || $session->trainerAccounts->isNotEmpty())
 <div class="admin-table-card mb-6">
     <div class="flex items-center gap-2 border-b border-surface-dim px-6 py-4 dark:border-gray-700">
         <span class="material-symbols-outlined text-primary" aria-hidden="true">school</span>
-        <h2 class="text-sm font-bold text-on-surface dark:text-gray-100">{{ __('training.planned_trainers_title') }}</h2>
+        <div>
+            <h2 class="text-sm font-bold text-on-surface dark:text-gray-100">{{ __('training.planned_trainers_title') }}</h2>
+            <p class="mt-0.5 text-[11px] text-secondary">{{ __('training.planned_trainers_accounts_hint') }}</p>
+        </div>
     </div>
-    <div class="flex flex-wrap gap-2 p-6">
-        @foreach ($session->trainerList() as $trainer)
-            <span class="inline-flex items-center gap-2 rounded-lg border border-surface-dim bg-surface-container-low/40 px-3 py-2 text-xs dark:border-gray-700">
-                <span class="material-symbols-outlined text-base text-primary" aria-hidden="true">person</span>
-                <span class="font-bold text-on-surface dark:text-gray-100">{{ $trainer['name'] }}</span>
-                @if ($trainer['phone'])
-                    <span class="text-secondary" dir="ltr">{{ $trainer['phone'] }}</span>
+    <div class="grid grid-cols-1 gap-3 p-6 md:grid-cols-2">
+        @forelse ($session->trainerAccounts as $trainer)
+            <div class="rounded-xl border border-surface-dim bg-surface-container-low/40 p-4 dark:border-gray-700">
+                <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                        <p class="flex items-center gap-1 text-sm font-bold text-on-surface dark:text-gray-100">
+                            <span class="material-symbols-outlined text-base text-primary" aria-hidden="true">person</span>
+                            {{ $trainer->name }}
+                        </p>
+                        @if ($trainer->phone)
+                            <p class="mt-0.5 text-xs text-secondary" dir="ltr">{{ $trainer->phone }}</p>
+                        @endif
+                    </div>
+                    <span class="rounded bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">
+                        {{ $trainer->hasAccount() ? __('training.planned_trainer_sheet') : __('training.planned_trainer_no_account') }}
+                    </span>
+                </div>
+
+                @if ($trainer->hasAccount())
+                    <dl class="mt-3 space-y-1.5 text-[11px]">
+                        <div class="flex items-center justify-between gap-2">
+                            <dt class="text-secondary">{{ __('training.planned_trainer_login') }}</dt>
+                            <dd class="font-mono text-on-surface dark:text-gray-200" dir="ltr">{{ $trainer->user?->email }}</dd>
+                        </div>
+                        <div class="flex items-center justify-between gap-2">
+                            <dt class="text-secondary">{{ __('training.planned_trainer_password') }}</dt>
+                            <dd class="font-mono font-bold text-on-surface dark:text-gray-200" dir="ltr">{{ $trainer->temp_password ?: '—' }}</dd>
+                        </div>
+                    </dl>
+
+                    <div class="mt-3 flex flex-wrap items-center gap-2">
+                        <a href="{{ route('admin.training.attendance.show', $session) }}"
+                           class="inline-flex items-center gap-1 rounded-lg border border-gov-300 px-2.5 py-1.5 text-[11px] font-semibold text-gov-700 hover:bg-gov-50 dark:border-gov-700 dark:text-gov-300">
+                            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">fact_check</span>
+                            {{ __('training.planned_attendance_link') }}
+                        </a>
+                        @if ($canEdit)
+                            <form method="POST" action="{{ route('admin.training.trainers.regenerate', [$session, $trainer]) }}"
+                                  onsubmit="return confirm(@js(__('training.planned_trainer_regenerate')));">
+                                @csrf
+                                <button type="submit" class="inline-flex items-center gap-1 rounded-lg border border-amber-300 px-2.5 py-1.5 text-[11px] font-semibold text-amber-700 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-300 dark:hover:bg-amber-900/20">
+                                    <span class="material-symbols-outlined text-[14px]" aria-hidden="true">autorenew</span>
+                                    {{ __('training.planned_trainer_regenerate') }}
+                                </button>
+                            </form>
+                        @endif
+                    </div>
                 @endif
-            </span>
-        @endforeach
+            </div>
+        @empty
+            <div class="md:col-span-2 flex flex-wrap gap-2">
+                @foreach ($session->trainerList() as $trainer)
+                    <span class="inline-flex items-center gap-2 rounded-lg border border-surface-dim bg-surface-container-low/40 px-3 py-2 text-xs dark:border-gray-700">
+                        <span class="material-symbols-outlined text-base text-primary" aria-hidden="true">person</span>
+                        <span class="font-bold text-on-surface dark:text-gray-100">{{ $trainer['name'] }}</span>
+                        @if ($trainer['phone'])
+                            <span class="text-secondary" dir="ltr">{{ $trainer['phone'] }}</span>
+                        @endif
+                    </span>
+                @endforeach
+            </div>
+        @endforelse
     </div>
 </div>
 @endif
@@ -139,6 +206,9 @@
                                         <th class="py-2 pe-3">{{ __('training.cin') }}</th>
                                         <th class="py-2 pe-3">{{ __('training.reference') }}</th>
                                         <th class="py-2 pe-3">{{ __('training.planned_roster_payment') }}</th>
+                                        @if ($canEdit)
+                                            <th class="py-2 pe-3 text-end">{{ __('training.admin_actions_title') }}</th>
+                                        @endif
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
@@ -178,6 +248,17 @@
                                                     </span>
                                                 @endif
                                             </td>
+                                            @if ($canEdit && $row['source'] !== 'waiting')
+                                                <td class="py-2.5 pe-3 text-end">
+                                                    <button type="submit"
+                                                            form="revert-form-{{ str_replace(':', '-', $row['token']) }}"
+                                                            class="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2 py-1 text-[10px] font-bold text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-900/20"
+                                                            title="{{ __('training.planned_roster_revert_confirm') }}">
+                                                        <span class="material-symbols-outlined text-[14px]" aria-hidden="true">undo</span>
+                                                        {{ __('training.planned_roster_revert') }}
+                                                    </button>
+                                                </td>
+                                            @endif
                                         </tr>
                                     @endforeach
                                 </tbody>
@@ -278,6 +359,9 @@
                         <th class="px-6 py-3">{{ __('training.reference') }}</th>
                         <th class="px-6 py-3">{{ __('training.planned_roster_payment') }}</th>
                         <th class="px-6 py-3">{{ __('training.planned_roster_confirmed_at') }}</th>
+                        @if ($canEdit)
+                            <th class="px-6 py-3 text-end">{{ __('training.admin_actions_title') }}</th>
+                        @endif
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
@@ -308,6 +392,17 @@
                                 @endif
                             </td>
                             <td class="px-6 py-3 text-xs text-secondary" dir="ltr">{{ $confirmedAt?->format('d/m/Y H:i') ?? '—' }}</td>
+                            @if ($canEdit)
+                                <td class="px-6 py-3 text-end">
+                                    <button type="submit"
+                                            form="revert-form-{{ str_replace(':', '-', $row['token']) }}"
+                                            class="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2.5 py-1.5 text-[11px] font-bold text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-900/20"
+                                            title="{{ __('training.planned_roster_revert_confirm') }}">
+                                        <span class="material-symbols-outlined text-[15px]" aria-hidden="true">undo</span>
+                                        {{ __('training.planned_roster_revert') }}
+                                    </button>
+                                </td>
+                            @endif
                         </tr>
                     @endforeach
                 </tbody>
@@ -315,6 +410,20 @@
         </div>
     @endif
 </div>
+
+{{-- Independent revert forms (kept outside the roster form to avoid nesting) --}}
+@if ($canEdit)
+    @foreach ($submitted->concat($official) as $revertRow)
+        <form id="revert-form-{{ str_replace(':', '-', $revertRow['token']) }}"
+              method="POST"
+              action="{{ route('admin.training.roster.revert', $session) }}"
+              class="hidden"
+              onsubmit="return confirm(@js(__('training.planned_roster_revert_confirm')));">
+            @csrf
+            <input type="hidden" name="token" value="{{ $revertRow['token'] }}">
+        </form>
+    @endforeach
+@endif
 
 <script>
 (function () {

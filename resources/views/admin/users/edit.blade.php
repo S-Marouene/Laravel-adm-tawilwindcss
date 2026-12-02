@@ -18,6 +18,7 @@
             'admin'       => 'Same as super-admin, except website & theme settings.',
             'centrale'    => 'Sees & manages ALL dossiers across all territories (service-filtered).',
             'manager'     => 'Scoped to assigned territories; each territory is a whole governorate or a single delegation (service-filtered).',
+            'formateur'   => 'Temporary trainer account: attendance sheets of the formations he is assigned to only.',
             'user'        => 'Simple citizen account — no back-office access.',
         ];
 

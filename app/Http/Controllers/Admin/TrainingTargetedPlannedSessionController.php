@@ -61,6 +61,7 @@ class TrainingTargetedPlannedSessionController extends Controller
             'placeDelegation',
             'targets.governorate',
             'targets.delegation',
+            'trainerAccounts',
         ]);
 
         return view('admin.training.planned-targeted.show', [

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\TrainingParticipant;
+use App\Models\TrainingPlannedAttendance;
 use App\Models\TrainingPlannedSession;
 use App\Models\TrainingRequest;
 use App\Support\AdminScope;
@@ -21,7 +22,10 @@ use Illuminate\Validation\ValidationException;
  */
 class TrainingSessionRosterService
 {
-    public function __construct(private TrainingWaitlistService $waitlist) {}
+    public function __construct(
+        private TrainingWaitlistService $waitlist,
+        private TrainingTrainerService $trainers
+    ) {}
 
     /** Submitted persons not yet promoted to the official roster. */
     public function pendingRows(TrainingPlannedSession $session): Collection
@@ -211,9 +215,11 @@ class TrainingSessionRosterService
                 $this->consumeSeat($seatsLeft);
                 $affectedIds[] = $request->id;
             }
-
-            $session->update(['trainers' => $this->normaliseTrainers($trainers)]);
         });
+
+        // Create / refresh the temporary formateur accounts after the roster
+        // transaction so a bad trainer entry never rolls back promotions.
+        $this->trainers->sync($session, $trainers);
 
         foreach (array_unique($affectedIds) as $requestId) {
             $request = TrainingRequest::find($requestId);
@@ -223,6 +229,175 @@ class TrainingSessionRosterService
         }
 
         return $confirmed;
+    }
+
+    /**
+     * Remove a person from the submitted/official roster and send them back to
+     * the waiting list. Attendance already recorded for that person is erased.
+     *
+     * @throws ValidationException when the token does not belong to this formation.
+     */
+    public function revert(TrainingPlannedSession $session, string $token): void
+    {
+        if (! preg_match('/^(request|person):(\d+)$/', $token, $matches)) {
+            throw ValidationException::withMessages([
+                'person' => __('training.planned_roster_revert_invalid'),
+            ]);
+        }
+
+        $kind = $matches[1];
+        $id   = (int) $matches[2];
+
+        DB::transaction(function () use ($session, $kind, $id, $token) {
+            if ($kind === 'request') {
+                $request = TrainingRequest::with('participants')->find($id);
+
+                if (! $request || $request->training_type !== $session->training_type) {
+                    throw ValidationException::withMessages([
+                        'person' => __('training.planned_roster_revert_invalid'),
+                    ]);
+                }
+
+                if (! AdminScope::canAccess($request)) {
+                    throw ValidationException::withMessages([
+                        'person' => __('training.planned_roster_revert_invalid'),
+                    ]);
+                }
+
+                $this->assertCanRevert($request);
+
+                if ($request->isCompany()) {
+                    $participants = $request->participants()
+                        ->where('planned_session_id', $session->id)
+                        ->get();
+
+                    if ($participants->isEmpty()) {
+                        throw ValidationException::withMessages([
+                            'person' => __('training.planned_roster_revert_invalid'),
+                        ]);
+                    }
+
+                    foreach ($participants as $participant) {
+                        $participant->update([
+                            'planned_session_id'   => null,
+                            'session_confirmed_at' => null,
+                        ]);
+
+                        $this->forgetAttendance($session, 'person:' . $participant->id);
+                    }
+
+                    $request->update([
+                        'planned_session_id'   => null,
+                        'session_confirmed_at' => null,
+                    ]);
+                } else {
+                    if ((int) $request->planned_session_id !== $session->id) {
+                        throw ValidationException::withMessages([
+                            'person' => __('training.planned_roster_revert_invalid'),
+                        ]);
+                    }
+
+                    $request->update([
+                        'planned_session_id'   => null,
+                        'session_confirmed_at' => null,
+                    ]);
+
+                    $this->forgetAttendance($session, $token);
+                }
+
+                $this->syncRequestAfterRevert($request, $session);
+            } else {
+                $participant = TrainingParticipant::with('trainingRequest')->find($id);
+                $request     = $participant?->trainingRequest;
+
+                if (! $participant || ! $request
+                    || $request->training_type !== $session->training_type
+                    || (int) $participant->planned_session_id !== $session->id) {
+                    throw ValidationException::withMessages([
+                        'person' => __('training.planned_roster_revert_invalid'),
+                    ]);
+                }
+
+                if (! AdminScope::canAccess($request)) {
+                    throw ValidationException::withMessages([
+                        'person' => __('training.planned_roster_revert_invalid'),
+                    ]);
+                }
+
+                $this->assertCanRevert($request);
+
+                $participant->update([
+                    'planned_session_id'   => null,
+                    'session_confirmed_at' => null,
+                ]);
+
+                $this->forgetAttendance($session, $token);
+                $this->syncRequestAfterRevert($request, $session);
+            }
+        });
+    }
+
+    private function assertCanRevert(TrainingRequest $request): void
+    {
+        if (in_array($request->status, [
+            TrainingRequest::STATUS_IN_PROGRESS,
+            TrainingRequest::STATUS_PASSED,
+            TrainingRequest::STATUS_FAILED,
+            TrainingRequest::STATUS_SERVED,
+        ], true)) {
+            throw ValidationException::withMessages([
+                'person' => __('training.planned_roster_revert_locked'),
+            ]);
+        }
+    }
+
+    /** Keep the request in a coherent waiting-list state after a revert. */
+    private function syncRequestAfterRevert(TrainingRequest $request, TrainingPlannedSession $session): void
+    {
+        $request->refresh();
+
+        $downgrade = $request->status === TrainingRequest::STATUS_SCHEDULED;
+
+        if ($request->isCompany()) {
+            $participants = $request->participants()->get();
+
+            $waiting        = $participants->whereNull('planned_session_id')->isNotEmpty();
+            $otherSessions  = $participants->whereNotNull('planned_session_id')
+                ->where('planned_session_id', '!=', $session->id)
+                ->isNotEmpty();
+            $allConfirmed   = $participants->isNotEmpty()
+                && $participants->every(fn (TrainingParticipant $p) => $p->isSessionConfirmed());
+
+            $request->update([
+                'planned_session_id'   => ($waiting || $otherSessions) ? null : $session->id,
+                'session_confirmed_at' => $allConfirmed ? $request->session_confirmed_at : null,
+            ]);
+
+            if (! $allConfirmed) {
+                $downgrade = $downgrade || $request->status === TrainingRequest::STATUS_SCHEDULED;
+            }
+        }
+
+        if ($downgrade) {
+            $request->update([
+                'status'                 => TrainingRequest::STATUS_PAYMENT_CONFIRMED,
+                'training_start_date'    => null,
+                'training_start_time'    => null,
+                'training_duration_days' => null,
+            ]);
+        }
+
+        $request->logEvent('reverted_to_waitlist', null, [
+            'planned_session_id' => $session->id,
+        ]);
+    }
+
+    private function forgetAttendance(TrainingPlannedSession $session, string $rosterKey): void
+    {
+        TrainingPlannedAttendance::query()
+            ->where('training_planned_session_id', $session->id)
+            ->where('roster_key', $rosterKey)
+            ->delete();
     }
 
     /** Attach the request to the session when every person is confirmed. */

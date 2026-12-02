@@ -66,6 +66,25 @@ class User extends Authenticatable
         return $this->belongsToMany(Service::class)->orderBy('sort_order');
     }
 
+    /** Planned formations where this user is recorded as a trainer. */
+    public function trainerAssignments(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(\App\Models\TrainingSessionTrainer::class, 'user_id');
+    }
+
+    /** Planned formations this trainer may manage the attendance of. */
+    public function trainerSessions(): \Illuminate\Database\Eloquent\Relations\HasManyThrough
+    {
+        return $this->hasManyThrough(
+            \App\Models\TrainingPlannedSession::class,
+            \App\Models\TrainingSessionTrainer::class,
+            'user_id',
+            'id',
+            'id',
+            'training_planned_session_id'
+        );
+    }
+
     // ------------------------------------------------------------------
     // Broadcasting
     // ------------------------------------------------------------------
@@ -85,6 +104,10 @@ class User extends Authenticatable
 
     public function homeUrl(): string
     {
+        if ($this->isFormateur() && ! $this->isAdministrator()) {
+            return route('formateur.index', absolute: false);
+        }
+
         return $this->isAdministrator()
             ? route('admin.dashboard', absolute: false)
             : url('/');
@@ -93,6 +116,12 @@ class User extends Authenticatable
     public function isAdministrator(): bool
     {
         return $this->hasAnyRole(self::ADMIN_ROLES);
+    }
+
+    /** Temporary trainer account: attendance sheets only. */
+    public function isFormateur(): bool
+    {
+        return $this->hasRole('formateur');
     }
 
     /**
@@ -166,6 +195,18 @@ class User extends Authenticatable
     public function toHome(): \Illuminate\Http\RedirectResponse
     {
         $intended = session()->pull('url.intended');
+
+        if ($this->isFormateur() && ! $this->isAdministrator()) {
+            // Never send a temporary trainer to an admin/citizen page he
+            // tried to open before login: only the formateur portal is valid.
+            $path = is_string($intended) ? parse_url($intended, PHP_URL_PATH) : null;
+
+            if (is_string($path) && str_starts_with($path, '/formateur')) {
+                return redirect()->intended($intended);
+            }
+
+            return redirect()->intended($this->homeUrl());
+        }
 
         if (! $this->isAdministrator()) {
             if (is_string($intended) && preg_match(

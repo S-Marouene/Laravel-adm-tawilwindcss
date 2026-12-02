@@ -60,6 +60,12 @@ class RolePermissionSeeder extends Seeder
             'view training', TrainingPlannedSession::PERM_VIEW,
         ],
 
+        // Temporary trainer accounts, generated automatically for each
+        // trainer recorded on a planned formation.
+        'formateur' => [
+            \App\Models\TrainingSessionTrainer::PERM_RECORD_ATTENDANCE,
+        ],
+
         'user' => [],
     ];
 
@@ -113,6 +119,7 @@ class RolePermissionSeeder extends Seeder
             // Training / formation (demandes + programmation centralisée)
             'view training', 'manage training',
             ...TrainingPlannedSession::PERMISSIONS,
+            \App\Models\TrainingSessionTrainer::PERM_RECORD_ATTENDANCE,
             // Activity logs
             'view activity-logs', 'delete activity-logs',
             // Website settings (super-admin only)
