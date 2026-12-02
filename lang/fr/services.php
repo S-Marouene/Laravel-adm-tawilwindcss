@@ -13,6 +13,10 @@ return [
     'status_available' => 'Disponible',
     'upcoming' => 'Bientôt disponibles',
 
+    // Catalogue autonome + page services
+    'view_all' => 'Voir tous les services',
+    'count' => ':count services disponibles',
+
     // Service 1
     'prevention_certificate' => 'Certificat de prévention',
     'prevention_certificate.desc' => 'Obtenir un certificat de prévention contre les risques d\'incendie et de catastrophes',

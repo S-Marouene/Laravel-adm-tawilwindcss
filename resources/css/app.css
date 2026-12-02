@@ -2114,3 +2114,367 @@ body.swal2-toast-shown .swal2-container {
 .dark .flatpickr-calendar.arrowBottom::after {
     border-top-color: var(--color-surface-container-low);
 }
+
+/* =====================================================================
+   SERVICES SHOWCASE — grille redessinée (ui-ux-pro-max)
+   Cartes accentuées + révélation au scroll + spotlight + a11y + RTL
+   ===================================================================== */
+
+/* ---------- Hero page services autonome ---------- */
+.svc-hero {
+    background-color: var(--color-inverse-surface);
+    color: var(--color-inverse-on-surface);
+}
+.svc-hero::before {
+    content: '';
+    position: absolute;
+    top: -35%;
+    inset-inline-end: -5%;
+    width: 34rem;
+    height: 34rem;
+    border-radius: 9999px;
+    background: radial-gradient(circle, color-mix(in srgb, var(--color-primary-container) 24%, transparent), transparent 65%);
+    pointer-events: none;
+}
+.svc-hero::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+        linear-gradient(color-mix(in srgb, var(--color-inverse-on-surface) 5%, transparent) 1px, transparent 1px),
+        linear-gradient(90deg, color-mix(in srgb, var(--color-inverse-on-surface) 5%, transparent) 1px, transparent 1px);
+    background-size: 44px 44px;
+    mask-image: radial-gradient(70% 60% at 50% 30%, rgba(0, 0, 0, 0.85), transparent 100%);
+    -webkit-mask-image: radial-gradient(70% 60% at 50% 30%, rgba(0, 0, 0, 0.85), transparent 100%);
+    opacity: 0.5;
+    pointer-events: none;
+}
+
+/* ---------- Section ---------- */
+.svc-section {
+    padding-block: 3rem;
+    background-color: var(--color-surface);
+}
+@media (min-width: 640px) { .svc-section { padding-block: 4rem; } }
+@media (min-width: 1024px) { .svc-section { padding-block: 5rem; } }
+.svc-section--compact { padding-block: 2rem; }
+
+.svc-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1.25rem;
+}
+
+.svc-viewall {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.625rem 1.125rem;
+    border-radius: 0.5rem;
+    border: 1px solid color-mix(in srgb, var(--color-primary) 35%, var(--color-surface-dim));
+    background-color: color-mix(in srgb, var(--color-primary) 5%, transparent);
+    color: var(--color-primary);
+    font-weight: 700;
+    font-size: 0.875rem;
+    white-space: nowrap;
+    text-decoration: none;
+    transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+.svc-viewall:hover {
+    background-color: color-mix(in srgb, var(--color-primary) 10%, transparent);
+    border-color: color-mix(in srgb, var(--color-primary) 60%, transparent);
+    box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--color-primary) 45%, transparent);
+    transform: translateY(-1px);
+}
+.svc-viewall:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+.dark .svc-viewall { color: var(--color-inverse-primary); }
+
+.svc-count-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.5rem;
+    padding: 0.125rem 0.5rem;
+    border-radius: 9999px;
+    background-color: color-mix(in srgb, var(--color-primary) 12%, transparent);
+    color: var(--color-primary);
+    font-size: 0.75rem;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+}
+.dark .svc-count-badge { color: var(--color-inverse-primary); }
+
+/* ---------- Grille ---------- */
+.svc-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+@media (min-width: 640px) { .svc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; } }
+@media (min-width: 1024px) { .svc-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; } }
+@media (min-width: 1280px) { .svc-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+.svc-card-wrap { height: 100%; }
+
+/* ---------- Carte ---------- */
+.svc-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: 1.25rem;
+    border-radius: 0.75rem;
+    overflow: hidden;
+    isolation: isolate;
+    background-color: var(--color-surface-container-lowest);
+    border: 1px solid var(--color-surface-dim);
+    box-shadow: 0 1px 2px rgba(19, 27, 46, 0.05), 0 10px 28px -24px color-mix(in srgb, var(--color-inverse-surface) 55%, transparent);
+    color: inherit;
+    text-decoration: none;
+    cursor: pointer;
+    transition:
+        transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
+        box-shadow 0.25s ease,
+        border-color 0.2s ease,
+        background-color 0.2s ease;
+}
+.svc-card:hover {
+    transform: translateY(-4px);
+    border-color: color-mix(in srgb, var(--svc-accent, var(--color-primary)) 45%, var(--color-surface-dim));
+    box-shadow:
+        0 14px 32px -12px color-mix(in srgb, var(--svc-accent, var(--color-primary)) 45%, transparent),
+        0 2px 8px rgba(19, 27, 46, 0.08);
+}
+.svc-card:active { transform: translateY(-1px); }
+.svc-card:focus-visible {
+    outline: 2px solid var(--svc-accent, var(--color-primary));
+    outline-offset: 3px;
+}
+.dark .svc-card { border-color: var(--color-outline-variant); box-shadow: none; }
+.dark .svc-card:hover {
+    border-color: color-mix(in srgb, var(--svc-accent-dark, var(--color-inverse-primary)) 55%, transparent);
+    box-shadow: 0 14px 32px -12px color-mix(in srgb, var(--svc-accent-dark, var(--color-inverse-primary)) 35%, transparent);
+}
+
+/* Barre d'accent supérieure */
+.svc-accent-bar {
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    height: 3px;
+    z-index: 1;
+    background: linear-gradient(90deg, var(--svc-accent, var(--color-primary)), color-mix(in srgb, var(--svc-accent, var(--color-primary)) 55%, transparent));
+    transform: scaleX(0.35);
+    transform-origin: left center;
+    transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+[dir="rtl"] .svc-accent-bar { transform-origin: right center; }
+.svc-card:hover .svc-accent-bar { transform: scaleX(1); }
+
+/* Spotlight suivant le curseur */
+.svc-spotlight {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 0%),
+        color-mix(in srgb, var(--svc-accent, var(--color-primary)) 12%, transparent), transparent 60%);
+}
+@media (hover: hover) {
+    .svc-card:hover .svc-spotlight { opacity: 1; }
+}
+
+/* Pastille icône */
+.svc-icon-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 0.75rem;
+    background-color: color-mix(in srgb, var(--svc-accent, var(--color-primary)) 12%, transparent);
+    color: var(--svc-accent, var(--color-primary));
+    transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.2s ease;
+    flex-shrink: 0;
+}
+.svc-icon-chip .material-symbols-outlined { font-size: 1.5rem; }
+.svc-card:hover .svc-icon-chip { transform: scale(1.08) rotate(-3deg); }
+[dir="rtl"] .svc-card:hover .svc-icon-chip { transform: scale(1.08) rotate(3deg); }
+.dark .svc-icon-chip {
+    color: var(--svc-accent-dark, var(--svc-accent, var(--color-inverse-primary)));
+    background-color: color-mix(in srgb, var(--svc-accent-dark, var(--svc-accent, var(--color-inverse-primary))) 16%, transparent);
+}
+.svc-icon-chip--muted {
+    background-color: var(--color-surface-container);
+    color: var(--color-secondary);
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 0.5rem;
+}
+.svc-icon-chip--muted .material-symbols-outlined { font-size: 1.25rem; }
+
+/* Numéro éditorial */
+.svc-num {
+    font-size: 1.125rem;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.04em;
+    color: color-mix(in srgb, var(--svc-accent, var(--color-primary)) 50%, transparent);
+    line-height: 1;
+    transition: color 0.2s ease;
+}
+.svc-card:hover .svc-num { color: color-mix(in srgb, var(--svc-accent, var(--color-primary)) 85%, transparent); }
+.dark .svc-num { color: color-mix(in srgb, var(--svc-accent-dark, var(--color-inverse-primary)) 55%, transparent); }
+
+/* Badge statut */
+.svc-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3125rem;
+    padding: 0.1875rem 0.5rem;
+    border-radius: 0.375rem;
+    border: 1px solid transparent;
+    font-size: 0.6875rem;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+    line-height: 1.4;
+}
+.svc-badge .material-symbols-outlined { font-size: 0.8125rem; }
+.svc-badge-ok,
+.svc-badge-free {
+    color: #065f46;
+    background-color: #ecfdf5;
+    border-color: #a7f3d0;
+}
+.dark .svc-badge-ok,
+.dark .svc-badge-free {
+    color: #6ee7b7;
+    background-color: rgba(16, 185, 129, 0.12);
+    border-color: rgba(16, 185, 129, 0.3);
+}
+.svc-badge-paid {
+    color: #92400e;
+    background-color: #fffbeb;
+    border-color: #fde68a;
+}
+.dark .svc-badge-paid {
+    color: #fbbf24;
+    background-color: rgba(245, 158, 11, 0.12);
+    border-color: rgba(245, 158, 11, 0.3);
+}
+.svc-badge-soon {
+    color: var(--color-secondary);
+    background-color: var(--color-surface-container);
+    border-color: var(--color-surface-dim);
+}
+.svc-dot {
+    width: 0.375rem;
+    height: 0.375rem;
+    border-radius: 9999px;
+    background-color: #10b981;
+    animation: svc-pulse 2s ease-in-out infinite;
+}
+@keyframes svc-pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.45; transform: scale(0.8); }
+}
+
+/* Titre + description */
+.svc-title {
+    font-size: 1.0625rem;
+    font-weight: 700;
+    line-height: 1.35;
+    color: var(--color-on-surface);
+    margin-bottom: 0.375rem;
+    transition: color 0.2s ease;
+}
+.svc-card:hover .svc-title { color: var(--svc-accent, var(--color-primary)); }
+.dark .svc-card:hover .svc-title { color: var(--svc-accent-dark, var(--color-inverse-primary)); }
+.svc-desc {
+    font-size: 0.875rem;
+    line-height: 1.6;
+    color: var(--color-secondary);
+    flex: 1 1 auto;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+/* CTA pied de carte */
+.svc-cta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-top: 1rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--color-surface-dim);
+    font-size: 0.875rem;
+    font-weight: 800;
+    color: var(--svc-accent, var(--color-primary));
+    transition: color 0.2s ease;
+}
+.dark .svc-cta { color: var(--svc-accent-dark, var(--color-inverse-primary)); border-top-color: var(--color-outline-variant); }
+.svc-cta .material-symbols-outlined { transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.svc-card:hover .svc-cta .material-symbols-outlined { transform: translateX(3px); }
+[dir="rtl"] .svc-card:hover .svc-cta .material-symbols-outlined { transform: translateX(-3px); }
+
+/* Services à venir */
+.svc-upcoming {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    height: 100%;
+    border-radius: 0.5rem;
+    border: 1px dashed var(--color-surface-dim);
+    background-color: color-mix(in srgb, var(--color-surface-container-lowest) 70%, transparent);
+    padding: 1rem;
+}
+
+/* ---------- Révélation au scroll (stagger) ---------- */
+[data-reveal] {
+    opacity: 0;
+    transform: translateY(18px);
+    transition:
+        opacity 0.55s ease-out var(--reveal-delay, 0ms),
+        transform 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) var(--reveal-delay, 0ms);
+}
+[data-reveal].is-revealed {
+    opacity: 1;
+    transform: none;
+}
+/* Fallback sans JavaScript */
+@media (scripting: none) {
+    [data-reveal] { opacity: 1; transform: none; }
+}
+
+/* ---------- Mouvement réduit ---------- */
+@media (prefers-reduced-motion: reduce) {
+    .svc-card,
+    .svc-card:hover,
+    .svc-viewall:hover,
+    .svc-accent-bar,
+    .svc-card:hover .svc-accent-bar,
+    .svc-icon-chip,
+    .svc-card:hover .svc-icon-chip,
+    .svc-cta .material-symbols-outlined,
+    .svc-card:hover .svc-cta .material-symbols-outlined,
+    .svc-dot,
+    [data-reveal],
+    [data-reveal].is-revealed {
+        transform: none !important;
+        animation: none !important;
+    }
+    [data-reveal] { opacity: 1 !important; transition: none !important; }
+}

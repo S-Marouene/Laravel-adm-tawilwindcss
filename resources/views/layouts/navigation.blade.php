@@ -4,10 +4,16 @@
      Accessible à tous les états : invité, usager connecté, admin
      ===================================================================== --}}
 @php
+    // Service link logic:
+    //  - On the welcome page ("/")  -> smooth-scroll down to the #services section
+    //  - Anywhere else             -> redirect to the standalone /service page
+    $isWelcome = request()->is('/');
+    $serviceHref = $isWelcome ? '#services' : route('service');
+
     $guestNav = [
         ['label' => __('nav.home'), 'href' => url('/'), 'active' => request()->is('/'), 'icon' => 'home'],
         ['label' => __('nav.my_requests'), 'href' => route('mes-demandes'), 'active' => request()->routeIs('mes-demandes'), 'icon' => 'folder_open'],
-        ['label' => __('nav.services'), 'href' => url('/#services'), 'active' => false, 'icon' => 'domain_verification'],
+        ['label' => __('nav.services'), 'href' => $serviceHref, 'active' => request()->routeIs('service'), 'icon' => 'domain_verification'],
     ];
 @endphp
 

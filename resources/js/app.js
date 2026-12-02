@@ -1394,4 +1394,57 @@ if (typeof MutationObserver !== 'undefined') {
     }).observe(document.documentElement, { childList: true, subtree: true });
 }
 
+/* ==================================================================
+   Scroll reveal + spotlight for services showcase (and any [data-reveal])
+   Respects prefers-reduced-motion; no-op without IntersectionObserver.
+   ================================================================== */
+(function initScrollRevealAndSpotlight() {
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function revealAll(root = document) {
+        root.querySelectorAll('[data-reveal]:not(.is-revealed)').forEach(el => el.classList.add('is-revealed'));
+    }
+
+    function initReveal() {
+        const els = document.querySelectorAll('[data-reveal]');
+        if (!els.length) return;
+
+        if (prefersReducedMotion || !('IntersectionObserver' in window)) {
+            revealAll();
+            return;
+        }
+
+        const io = new IntersectionObserver((entries, observer) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('is-revealed');
+                    observer.unobserve(entry.target);
+                }
+            });
+        }, { threshold: 0.12, rootMargin: '0px 0px -8% 0px' });
+
+        els.forEach(el => io.observe(el));
+    }
+
+    function initSpotlight() {
+        if (prefersReducedMotion) return;
+        if (!window.matchMedia('(hover: hover)').matches) return;
+
+        document.querySelectorAll('.svc-card').forEach(card => {
+            card.addEventListener('mousemove', (e) => {
+                const rect = card.getBoundingClientRect();
+                card.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+                card.style.setProperty('--my', `${e.clientY - rect.top}px`);
+            });
+        });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => { initReveal(); initSpotlight(); });
+    } else {
+        initReveal();
+        initSpotlight();
+    }
+})();
+
 Alpine.start();

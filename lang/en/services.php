@@ -9,6 +9,10 @@ return [
     'available' => 'Available services',
     'status_available' => 'Available',
     'upcoming' => 'Coming soon',
+
+    // Standalone catalogue + services page
+    'view_all' => 'View all services',
+    'count' => ':count services available',
     'access_service' => 'Access service',
     'free' => 'Free',
     'paid' => 'Paid',

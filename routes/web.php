@@ -60,6 +60,11 @@ Route::get('/', function () {
     return view('welcome', ['hasRequests' => $hasRequests]);
 });
 
+// Standalone, fully redesigned services catalogue page (public).
+Route::get('/service', function () {
+    return view('service');
+})->name('service');
+
 // Unified list of all the user's submitted demandes
 Route::get('/mes-demandes', [MesDemandesController::class, 'index'])
     ->middleware(['auth', 'verified'])
