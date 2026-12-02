@@ -847,89 +847,162 @@
 
             {{-- ── ACTE 5 : Émettre le certificat ── --}}
             @if ($canIssueCert)
-            <section class="bg-surface-container-lowest border border-amber-200 dark:border-amber-800/40 rounded-lg shadow-sm overflow-hidden">
-                <div class="border-s-4 border-s-amber-600 p-5">
+            @php
+                $defaultPickupGov = old('pickup_governorate_id', $tr->pickup_governorate_id ?: ($tr->plannedSession?->governorate_id ?: $tr->governorate_id));
+                $defaultPickupDel = old('pickup_delegation_id', $tr->pickup_delegation_id ?: ($tr->plannedSession?->place_delegation_id ?: null));
+            @endphp
+            <section class="bg-surface-container-lowest border border-red-200 dark:border-red-800/40 rounded-lg shadow-sm overflow-hidden">
+                <div class="border-s-4 border-s-red-600 p-5">
                     <div class="flex flex-wrap items-start gap-3.5 mb-4">
-                        <div class="w-10 h-10 rounded bg-amber-100 text-amber-700 flex items-center justify-center flex-shrink-0">
+                        <div class="w-10 h-10 rounded bg-red-100 text-red-700 flex items-center justify-center flex-shrink-0">
                             <span class="material-symbols-outlined text-xl" style="font-variation-settings:'FILL' 1" aria-hidden="true">workspace_premium</span>
                         </div>
                         <div class="flex-1 min-w-0">
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <h2 class="text-sm font-extrabold text-on-surface uppercase tracking-wide">{{ __('training.admin_issue_cert_btn') }}</h2>
-                                <span class="text-[10px] bg-amber-600 text-white font-bold px-2 py-0.5 rounded whitespace-nowrap">{{ __('training.status_passed') }}</span>
+                                <span class="text-[10px] bg-red-600 text-white font-bold px-2 py-0.5 rounded whitespace-nowrap">{{ __('training.status_passed') }}</span>
                             </div>
                             <p class="text-body-sm text-secondary mt-1">{{ __('training.passed_banner') }}</p>
                         </div>
                     </div>
 
-                    @php
-                        $defaultPickupGov = old('pickup_governorate_id', $tr->pickup_governorate_id ?: ($tr->plannedSession?->governorate_id ?: $tr->governorate_id));
-                        $defaultPickupDel = old('pickup_delegation_id', $tr->pickup_delegation_id ?: ($tr->plannedSession?->place_delegation_id ?: null));
-                    @endphp
-                    <form method="POST" action="{{ route('admin.training.certificate.store', $tr) }}" class="space-y-3"
-                          x-data="{
-                              gov: {{ $defaultPickupGov ? (int) $defaultPickupGov : 'null' }},
-                              del: {{ $defaultPickupDel ? (int) $defaultPickupDel : 'null' }},
-                              map: {{ \Illuminate\Support\Js::from($governorates->mapWithKeys(fn ($g) => [
-                                  $g->id => [
-                                      'name' => $g->name_fr ?? $g->name_ar ?? $g->name,
-                                      'delegations' => $g->delegations->map(fn ($d) => [
-                                          'id' => $d->id,
-                                          'name' => $d->name_fr ?? $d->name_ar ?? $d->name,
-                                      ])->values()->all(),
-                                  ],
-                              ])->toArray()) }},
-                          }">
+                    @if ($tr->delivery_method)
+                        <div class="mb-4 flex items-start gap-2 rounded-lg border border-red-200 dark:border-red-800/30 bg-red-50/60 dark:bg-red-900/10 px-3 py-2 text-xs text-secondary">
+                            <span class="material-symbols-outlined text-base text-red-600 dark:text-red-400 mt-px shrink-0" aria-hidden="true">touch_app</span>
+                            <span>{{ __('training.delivery_chosen_title') }}: <strong class="text-on-surface">{{ __('training.delivery_method_' . $tr->delivery_method) }}</strong></span>
+                        </div>
+                    @endif
+
+                    <form method="POST" action="{{ route('admin.training.certificate.store', $tr) }}">
                         @csrf
-                        <input type="hidden" name="delivery_method" value="pickup">
+                        <div class="space-y-3"
+                             x-data="{
+                                method: 'pickup',
+                                gov: {{ $defaultPickupGov ? (int) $defaultPickupGov : 'null' }},
+                                del: {{ $defaultPickupDel ? (int) $defaultPickupDel : 'null' }},
+                                map: {{ \Illuminate\Support\Js::from($governorates->mapWithKeys(fn ($g) => [
+                                    $g->id => [
+                                        'name'   => $g->name_fr ?? $g->name_ar ?? $g->name,
+                                        'office' => ['address' => $g->office_address, 'phone' => $g->office_phone, 'hours' => $g->office_hours],
+                                        'delegations' => $g->delegations->map(fn ($d) => [
+                                            'id'     => $d->id,
+                                            'name'   => $d->name_fr ?? $d->name_ar ?? $d->name,
+                                            'office' => ['address' => $d->office_address, 'phone' => $d->office_phone, 'hours' => $d->office_hours],
+                                        ])->values()->all(),
+                                    ],
+                                ])->toArray()) }},
+                                get pickedOffice() {
+                                    if (! this.gov) return null;
+                                    const entry = this.map[this.gov] || {};
+                                    if (this.del) {
+                                        const del = (entry.delegations || []).find(d => String(d.id) === String(this.del));
+                                        if (del?.office?.address || del?.office?.phone || del?.office?.hours) return { office: del.office, name: del.name };
+                                    }
+                                    if (entry.office?.address || entry.office?.phone || entry.office?.hours) return { office: entry.office, name: entry.name };
+                                    return null;
+                                },
+                             }">
 
-                        <div class="flex items-center gap-2 rounded border border-amber-200 bg-amber-50/60 px-3 py-2">
-                            <span class="material-symbols-outlined text-amber-700 text-base" aria-hidden="true">storefront</span>
-                            <span class="text-xs font-semibold text-amber-900">{{ __('training.delivery_method_pickup') }}</span>
-                        </div>
-
-                        <div>
-                            <label class="mb-1 block text-[10px] uppercase tracking-wider font-bold text-secondary">{{ __('training.code_structure') }} <span class="text-red-500">*</span></label>
-                            <select name="pickup_governorate_id" required x-model="gov"
-                                    x-on:change="if (!(map[gov]?.delegations || []).some(d => String(d.id) === String(del))) del = ''"
-                                    class="w-full text-sm">
-                                <option value="">{{ __('training.code_structure_select') }}</option>
-                                <template x-for="(entry, govId) in map" :key="govId">
-                                    <option :value="govId" :selected="String(govId) === String(gov)" x-text="entry.name"></option>
-                                </template>
-                            </select>
-                            <p class="mt-1 text-[10px] text-secondary">{{ __('training.pickup_default_hosted_hint') }}</p>
-                        </div>
-
-                        <div>
-                            <label class="mb-1 block text-[10px] uppercase tracking-wider font-bold text-secondary">{{ __('training.delegation') }} <span class="font-normal normal-case">({{ __('training.optional') ?? 'optionnel' }})</span></label>
-                            <select name="pickup_delegation_id" x-model="del" class="w-full text-sm">
-                                <option value="">{{ __('training.all_delegations') ?? '—' }}</option>
-                                <template x-for="dele in (map[gov] ? map[gov].delegations : [])" :key="dele.id">
-                                    <option :value="dele.id" :selected="String(dele.id) === String(del)" x-text="dele.name"></option>
-                                </template>
-                            </select>
-                            <p class="mt-1 text-[10px] text-secondary">
-                                <span x-show="!del">{{ __('training.pickup_delegation_fallback_hint') }}</span>
-                                <span x-show="del" x-cloak>{{ __('training.pickup_delegation_selected_hint') }}</span>
-                            </p>
-                        </div>
-
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                            <div>
-                                <label class="mb-1 block text-[10px] uppercase tracking-wider font-bold text-secondary">{{ __('training.valid_until') }}</label>
-                                <input type="date" name="valid_until" value="{{ old('valid_until') }}" min="{{ now()->format('Y-m-d') }}" class="w-full text-sm">
+                            {{-- Mode de remise --}}
+                            <div class="overflow-hidden rounded-lg border border-surface-dim dark:border-gray-600">
+                                <p class="px-3 pb-1.5 pt-2.5 text-[10px] font-extrabold uppercase tracking-wider text-secondary">{{ __('training.delivery_title') }}</p>
+                                <label class="flex cursor-pointer items-center gap-2.5 px-3 py-2 hover:bg-surface-container dark:hover:bg-gray-700/40"
+                                       :class="method === 'pickup' ? 'bg-amber-50 dark:bg-amber-900/20' : ''">
+                                    <input type="radio" name="delivery_method" value="pickup" x-model="method" required class="text-amber-600">
+                                    <span class="material-symbols-outlined text-amber-600 dark:text-amber-400" aria-hidden="true">storefront</span>
+                                    <span class="flex-1 text-sm font-bold text-on-surface">{{ __('training.delivery_method_pickup') }}</span>
+                                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-600 text-white">{{ __('training.delivery_available') }}</span>
+                                </label>
+                                <div class="flex select-none items-center gap-2.5 border-t border-surface-dim px-3 py-2 opacity-55 dark:border-gray-600">
+                                    <input type="radio" disabled class="text-gray-400">
+                                    <span class="material-symbols-outlined text-secondary" aria-hidden="true">local_shipping</span>
+                                    <span class="flex-1 text-sm font-bold text-outline dark:text-gray-500">{{ __('training.delivery_method_post') }}</span>
+                                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">{{ __('training.delivery_soon') }}</span>
+                                </div>
+                                <div class="flex select-none items-center gap-2.5 border-t border-surface-dim px-3 py-2 opacity-55 dark:border-gray-600">
+                                    <input type="radio" disabled class="text-gray-400">
+                                    <span class="material-symbols-outlined text-secondary" aria-hidden="true">download</span>
+                                    <span class="flex-1 text-sm font-bold text-outline dark:text-gray-500">{{ __('training.delivery_method_digital') }}</span>
+                                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">{{ __('training.delivery_soon') }}</span>
+                                </div>
                             </div>
-                            <div>
-                                <label class="mb-1 block text-[10px] uppercase tracking-wider font-bold text-secondary">{{ __('training.certificate_number') }}</label>
-                                <input type="text" name="certificate_number" value="{{ old('certificate_number') }}" class="w-full text-sm" placeholder="{{ __('training.certificate_number') }}">
-                            </div>
-                        </div>
 
-                        <button type="submit" class="w-full inline-flex items-center justify-center gap-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold py-2.5 px-5 rounded transition-colors shadow-sm">
-                            <span class="material-symbols-outlined text-base" aria-hidden="true">workspace_premium</span>
-                            {{ __('training.admin_issue_cert_btn') }}
-                        </button>
+                            {{-- Pickup : gouvernorat + délégation --}}
+                            <div x-show="method === 'pickup'">
+                                <div>
+                                    <label class="mb-1 block text-[10px] uppercase tracking-wider font-bold text-secondary">{{ __('training.code_structure') }} <span class="text-red-500">*</span></label>
+                                    <select name="pickup_governorate_id" :required="method === 'pickup'" x-model="gov"
+                                            x-on:change="if (!(map[gov]?.delegations || []).some(d => String(d.id) === String(del))) del = ''"
+                                            class="w-full text-sm">
+                                        <option value="">{{ __('training.code_structure_select') }}</option>
+                                        <template x-for="(entry, govId) in map" :key="govId">
+                                            <option :value="govId" :selected="String(govId) === String(gov)" x-text="entry.name"></option>
+                                        </template>
+                                    </select>
+                                    <p class="mt-1 text-[10px] text-secondary">{{ __('training.pickup_default_hosted_hint') }}</p>
+                                </div>
+                                <div class="mt-3">
+                                    <label class="mb-1 block text-[10px] uppercase tracking-wider font-bold text-secondary">{{ __('training.delegation') }} <span class="font-normal normal-case">{{ __('training.optional') }}</span></label>
+                                    <select name="pickup_delegation_id" x-model="del" class="w-full text-sm">
+                                        <option value="">{{ __('training.all_delegations') }}</option>
+                                        <template x-for="dele in (map[gov] ? map[gov].delegations : [])" :key="dele.id">
+                                            <option :value="dele.id" :selected="String(dele.id) === String(del)" x-text="dele.name"></option>
+                                        </template>
+                                    </select>
+                                    <p class="mt-1 flex items-start gap-1 text-[10px] text-secondary">
+                                        <span class="material-symbols-outlined text-xs mt-px shrink-0" aria-hidden="true">info</span>
+                                        <span x-show="!del">{{ __('training.pickup_delegation_fallback_hint') }}</span>
+                                        <span x-show="del" x-cloak>{{ __('training.pickup_delegation_selected_hint') }}</span>
+                                    </p>
+                                </div>
+                                <div class="mt-3 rounded-lg border border-amber-200 bg-amber-50/60 p-3 dark:border-amber-800/40 dark:bg-amber-900/10 animate-in fade-in duration-200">
+                                    <template x-if="pickedOffice">
+                                        <div>
+                                            <p class="mb-1 flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-amber-800 dark:text-amber-300">
+                                                <span class="material-symbols-outlined text-sm" aria-hidden="true">storefront</span>
+                                                {{ __('training.delivery_method_pickup') }} —
+                                                <span class="normal-case tracking-normal" x-text="pickedOffice.name"></span>
+                                            </p>
+                                            <div class="grid grid-cols-1 gap-1 text-[11px] text-amber-900 dark:text-amber-100 sm:grid-cols-2">
+                                                <span x-show="pickedOffice.office.address" class="flex items-start gap-1.5 min-w-0">
+                                                    <span class="material-symbols-outlined text-sm mt-px shrink-0" aria-hidden="true">location_on</span>
+                                                    <span class="min-w-0"><span class="block text-secondary dark:text-amber-300/70 text-[9px] uppercase font-bold tracking-wider">{{ __('admin.office_address') }}</span><span x-text="pickedOffice.office.address"></span></span>
+                                                </span>
+                                                <span x-show="pickedOffice.office.phone" class="flex items-start gap-1.5 min-w-0">
+                                                    <span class="material-symbols-outlined text-sm mt-px shrink-0" aria-hidden="true">call</span>
+                                                    <span class="min-w-0"><span class="block text-secondary dark:text-amber-300/70 text-[9px] uppercase font-bold tracking-wider">{{ __('admin.office_phone') }}</span><span class="font-mono font-bold" dir="ltr" x-text="pickedOffice.office.phone"></span></span>
+                                                </span>
+                                                <span x-show="pickedOffice.office.hours" class="flex items-start gap-1.5 min-w-0 sm:col-span-2">
+                                                    <span class="material-symbols-outlined text-sm mt-px shrink-0" aria-hidden="true">schedule</span>
+                                                    <span class="min-w-0"><span class="block text-secondary dark:text-amber-300/70 text-[9px] uppercase font-bold tracking-wider">{{ __('admin.office_hours') }}</span><span x-text="pickedOffice.office.hours"></span></span>
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </template>
+                                    <p x-show="!pickedOffice" class="flex items-start gap-1.5 text-[11px] leading-relaxed text-amber-800 dark:text-amber-300">
+                                        <span class="material-symbols-outlined text-sm mt-px shrink-0" aria-hidden="true">info</span>
+                                        {{ __('training.pickup_default_hosted_hint') }}
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label class="mb-1 block text-[10px] uppercase tracking-wider font-bold text-secondary">{{ __('training.valid_until') }} <span class="font-normal normal-case">{{ __('training.optional') }}</span></label>
+                                    <input type="date" name="valid_until" min="{{ date('Y-m-d') }}" value="{{ old('valid_until') }}" class="w-full text-sm">
+                                </div>
+                                <div>
+                                    <label class="mb-1 block text-[10px] uppercase tracking-wider font-bold text-secondary">{{ __('training.admin_note_label') }} <span class="font-normal normal-case text-primary">{{ __('training.optional') }}</span></label>
+                                    <x-admin.bilingual-note name="note" :rows="2" class="mt-1" />
+                                </div>
+                            </div>
+
+                            <button type="submit"
+                                class="inline-flex w-full items-center justify-center gap-2 bg-red-600 hover:bg-red-700 text-white text-xs font-bold py-2.5 px-4 rounded transition-colors shadow-sm">
+                                <span class="material-symbols-outlined text-base" aria-hidden="true">workspace_premium</span>
+                                {{ __('training.admin_issue_cert_btn') }}
+                            </button>
+                        </div>
                     </form>
                 </div>
             </section>

@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Model as EloquentModel;
 
 class TrainingRequest extends Model
 {
@@ -381,6 +382,12 @@ class TrainingRequest extends Model
 
     public function isPickup(): bool { return $this->delivery_method === self::DELIVERY_PICKUP; }
     public function isPost(): bool   { return $this->delivery_method === self::DELIVERY_POST; }
+
+    /** The office (delegation or governorate) where pickup happens. */
+    public function pickupOffice(): ?\Illuminate\Database\Eloquent\Model
+    {
+        return $this->pickupDelegation ?? $this->pickupGovernorate;
+    }
 
     /** The applicant already picked how they want to receive the certificate. */
     public function hasChosenDelivery(): bool
