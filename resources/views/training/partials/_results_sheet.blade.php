@@ -2,6 +2,11 @@
     $rows    = $rows ?? collect();
     $summary = $summary ?? ['total' => 0, 'passed' => 0, 'failed' => 0, 'pending' => 0, 'complete' => false];
     $canEdit = $canEdit ?? false;
+
+    // Every person is considered "réussi" until the administration marks
+    // them as failed: the form pre-selects "Réussi" for the whole roster.
+    $passedCount = $rows->filter(fn ($row) => ($row['result'] ?: 'passed') === 'passed')->count();
+    $failedCount = $rows->filter(fn ($row) => $row['result'] === 'failed')->count();
 @endphp
 
 <div class="mb-6 flex flex-wrap items-start justify-between gap-3">
@@ -42,22 +47,18 @@
 </p>
 
 {{-- Summary --}}
-<div class="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+<div class="mb-5 grid grid-cols-3 gap-3">
     <div class="rounded-2xl border border-surface-dim bg-surface-container-lowest px-4 py-3 dark:border-gray-700 dark:bg-gray-900/50">
         <p class="text-[10px] font-bold uppercase tracking-wider text-secondary">{{ __('training.results_summary_total') }}</p>
         <p class="mt-1 text-xl font-extrabold text-on-surface dark:text-gray-100">{{ $summary['total'] }}</p>
     </div>
     <div class="rounded-2xl border border-emerald-200 bg-emerald-50/60 px-4 py-3 dark:border-emerald-800/40 dark:bg-emerald-900/15">
         <p class="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">{{ __('training.results_summary_passed') }}</p>
-        <p class="mt-1 text-xl font-extrabold text-emerald-700 dark:text-emerald-300">{{ $summary['passed'] }}</p>
+        <p class="mt-1 text-xl font-extrabold text-emerald-700 dark:text-emerald-300">{{ $passedCount }}</p>
     </div>
     <div class="rounded-2xl border border-red-200 bg-red-50/60 px-4 py-3 dark:border-red-800/40 dark:bg-red-900/15">
         <p class="text-[10px] font-bold uppercase tracking-wider text-red-700 dark:text-red-300">{{ __('training.results_summary_failed') }}</p>
-        <p class="mt-1 text-xl font-extrabold text-red-700 dark:text-red-300">{{ $summary['failed'] }}</p>
-    </div>
-    <div class="rounded-2xl border border-amber-200 bg-amber-50/60 px-4 py-3 dark:border-amber-800/40 dark:bg-amber-900/15">
-        <p class="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">{{ __('training.results_summary_pending') }}</p>
-        <p class="mt-1 text-xl font-extrabold text-amber-700 dark:text-amber-300">{{ $summary['pending'] }}</p>
+        <p class="mt-1 text-xl font-extrabold text-red-700 dark:text-red-300">{{ $failedCount }}</p>
     </div>
 </div>
 
@@ -80,10 +81,13 @@
         <div class="divide-y divide-surface-dim dark:divide-gray-800">
             @foreach ($rows as $row)
                 @php
-                    $result   = $row['result'];
-                    $passed   = $result === \App\Models\TrainingRequest::STATUS_PASSED;
-                    $failed   = $result === \App\Models\TrainingRequest::STATUS_FAILED;
-                    $att      = $row['attendance'];
+                    // By default everyone is "réussi": the administration only
+                    // changes the people who did not pass.
+                    $rawResult = $row['result'];
+                    $result    = $rawResult ?: ($canEdit ? \App\Models\TrainingRequest::STATUS_PASSED : null);
+                    $passed    = $result === \App\Models\TrainingRequest::STATUS_PASSED;
+                    $failed    = $result === \App\Models\TrainingRequest::STATUS_FAILED;
+                    $att       = $row['attendance'];
                 @endphp
                 <div class="p-4 sm:p-5" data-result-row>
                     <div class="flex flex-wrap items-start justify-between gap-3">
@@ -139,14 +143,6 @@
                                     <span class="inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-[11px] font-bold text-secondary transition peer-checked:border-red-500 peer-checked:bg-red-50 peer-checked:text-red-800 peer-focus-visible:ring-2 peer-focus-visible:ring-red-500/40 dark:peer-checked:bg-red-900/30 dark:peer-checked:text-red-300">
                                         <span class="material-symbols-outlined text-[15px]" aria-hidden="true">cancel</span>
                                         {{ __('training.result_failed') }}
-                                    </span>
-                                </label>
-
-                                <label class="cursor-pointer">
-                                    <input type="radio" name="results[{{ $row['token'] }}]" value="" class="peer sr-only" @checked(! $passed && ! $failed)>
-                                    <span class="inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-[11px] font-bold text-secondary transition peer-checked:border-surface-dim peer-checked:bg-surface-container dark:peer-checked:bg-gray-800">
-                                        <span class="material-symbols-outlined text-[15px]" aria-hidden="true">remove</span>
-                                        {{ __('training.results_pending') }}
                                     </span>
                                 </label>
                             </fieldset>

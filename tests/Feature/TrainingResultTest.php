@@ -220,6 +220,15 @@ test('company participants get individual results and mixed results stay on the 
 
     resultSaveAllDays($centrale, $session, ['person:' . $first->id, 'person:' . $second->id]);
 
+    // The results page lists every official person and pre-selects "Réussi".
+    $this->actingAs($centrale)
+        ->get(route('admin.training.results.show', $session))
+        ->assertOk()
+        ->assertSee('Company Passed')
+        ->assertSee('Company Failed')
+        ->assertSee('value="passed" class="peer sr-only" checked', false)
+        ->assertDontSee('En attente');
+
     $this->actingAs($centrale)->post(route('admin.training.results.save', $session), [
         'results' => [
             'person:' . $first->id  => 'passed',

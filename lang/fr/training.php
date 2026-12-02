@@ -313,7 +313,7 @@ return [
 
     'result_title'   => 'Résultat de la formation',
     'result_passed'  => 'Réussi',
-    'result_failed'  => 'Non validé',
+    'result_failed'  => 'Non réussi',
     'result_note'    => 'Note sur le résultat',
 
     // ── Formation results (per person) ──
@@ -327,9 +327,7 @@ return [
     'results_page_hint'         => 'Indiquez pour chaque personne si elle a réussi ou non la formation. Les résultats seront visibles par le demandeur.',
     'results_summary_total'     => 'Participants',
     'results_summary_passed'    => 'Réussis',
-    'results_summary_failed'    => 'Non validés',
-    'results_summary_pending'   => 'En attente',
-    'results_pending'           => 'En attente',
+    'results_summary_failed'    => 'Non réussis',
     'results_col_result'        => 'Résultat',
     'results_col_note'          => 'Note',
     'results_note_placeholder'  => 'Note visible par le demandeur (optionnelle)…',

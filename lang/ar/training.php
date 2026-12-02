@@ -326,7 +326,7 @@ return [
     // ── Result ──
     'result_title'            => 'نتيجة التكوين',
     'result_passed'           => 'نجاح',
-    'result_failed'           => 'رسوب',
+    'result_failed'           => 'غير ناجح',
     'result_note'             => 'ملاحظة حول النتيجة',
 
     // ── نتائج التكوين (لكل شخص) ──
@@ -341,8 +341,6 @@ return [
     'results_summary_total'     => 'المشاركون',
     'results_summary_passed'    => 'الناجحون',
     'results_summary_failed'    => 'غير الناجحين',
-    'results_summary_pending'   => 'في الانتظار',
-    'results_pending'           => 'في الانتظار',
     'results_col_result'        => 'النتيجة',
     'results_col_note'          => 'ملاحظة',
     'results_note_placeholder'  => 'ملاحظة مرئية لصاحب الطلب (اختيارية)…',
