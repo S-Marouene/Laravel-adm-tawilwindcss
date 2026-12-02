@@ -69,7 +69,8 @@ class TrainingRequest extends Model
     public const STATUS_PAYMENT_CONFIRMED  = 'payment_confirmed';  // fee receipt recorded
     public const STATUS_SCHEDULED          = 'scheduled';          // date/time set
     public const STATUS_IN_PROGRESS        = 'in_progress';        // formation started
-    public const STATUS_PASSED             = 'passed';             // exam passed
+    public const STATUS_PASSED             = 'passed';             // exam passed (legacy)
+    public const STATUS_WAITING_DELIVERY   = 'waiting_delivery';   // passed — awaiting certificate delivery
     public const STATUS_FAILED             = 'failed';             // exam failed
     public const STATUS_SERVED             = 'served';             // certificate delivered
     public const STATUS_CANCELLED          = 'cancelled';
@@ -259,7 +260,8 @@ class TrainingRequest extends Model
     public function isPaymentConfirmed(): bool   { return $this->status === self::STATUS_PAYMENT_CONFIRMED; }
     public function isScheduled(): bool          { return $this->status === self::STATUS_SCHEDULED; }
     public function isInProgress(): bool         { return $this->status === self::STATUS_IN_PROGRESS; }
-    public function isPassed(): bool             { return $this->status === self::STATUS_PASSED; }
+    public function isPassed(): bool             { return $this->status === self::STATUS_PASSED || $this->result === self::STATUS_PASSED; }
+    public function isWaitingDelivery(): bool    { return $this->status === self::STATUS_WAITING_DELIVERY; }
     public function isFailed(): bool             { return $this->status === self::STATUS_FAILED; }
     public function isServed(): bool             { return $this->status === self::STATUS_SERVED; }
     public function isCancelled(): bool          { return $this->status === self::STATUS_CANCELLED; }
@@ -379,6 +381,23 @@ class TrainingRequest extends Model
 
     public function isPickup(): bool { return $this->delivery_method === self::DELIVERY_PICKUP; }
     public function isPost(): bool   { return $this->delivery_method === self::DELIVERY_POST; }
+
+    /** The applicant already picked how they want to receive the certificate. */
+    public function hasChosenDelivery(): bool
+    {
+        return $this->delivery_method !== null;
+    }
+
+    /**
+     * Presentation pair for a delivery method: translation key + Material icon.
+     */
+    public static function matchDelivery(?string $method): array
+    {
+        return match ($method) {
+            self::DELIVERY_POST => ['delivery_method_post', 'local_shipping'],
+            default             => ['delivery_method_pickup', 'storefront'],
+        };
+    }
 
     // -----------------------------------------------------------------------
     // Pricing helpers
@@ -552,6 +571,7 @@ class TrainingRequest extends Model
             self::STATUS_SCHEDULED          => __('training.status_scheduled'),
             self::STATUS_IN_PROGRESS        => __('training.status_in_progress'),
             self::STATUS_PASSED             => __('training.status_passed'),
+            self::STATUS_WAITING_DELIVERY   => __('training.status_waiting_delivery'),
             self::STATUS_FAILED             => __('training.status_failed'),
             self::STATUS_SERVED             => __('training.status_served'),
             self::STATUS_CANCELLED          => __('training.status_cancelled'),

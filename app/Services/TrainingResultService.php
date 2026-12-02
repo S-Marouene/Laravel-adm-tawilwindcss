@@ -177,7 +177,7 @@ class TrainingResultService
 
                     $request->update([
                         'status'      => $result === TrainingRequest::STATUS_PASSED
-                            ? TrainingRequest::STATUS_PASSED
+                            ? TrainingRequest::STATUS_WAITING_DELIVERY
                             : TrainingRequest::STATUS_FAILED,
                         'result'      => $result,
                         'result_note' => $note,
@@ -191,7 +191,11 @@ class TrainingResultService
                             'planned_session_id' => $session->id,
                         ]);
 
-                        DossierNotifier::notify($request, $result, 'user', Service::SERVICE_TRAINING);
+                        $event = $result === TrainingRequest::STATUS_PASSED ? 'waiting_delivery' : 'failed';
+                        DossierNotifier::notify($request, $event, 'user', Service::SERVICE_TRAINING);
+                        if ($result === TrainingRequest::STATUS_PASSED) {
+                            $request->logEvent('waiting_delivery');
+                        }
                     }
                 }
 
@@ -291,7 +295,9 @@ class TrainingResultService
         $previous = $request->result;
 
         $request->update([
-            'status'      => $result,
+            'status'      => $result === TrainingRequest::STATUS_PASSED
+                ? TrainingRequest::STATUS_WAITING_DELIVERY
+                : TrainingRequest::STATUS_FAILED,
             'result'      => $result,
             'result_note' => null,
             'result_at'   => now(),
@@ -304,7 +310,11 @@ class TrainingResultService
                 'planned_session_id' => $request->planned_session_id,
             ]);
 
-            DossierNotifier::notify($request, $result, 'user', Service::SERVICE_TRAINING);
+            $event = $result === TrainingRequest::STATUS_PASSED ? 'waiting_delivery' : 'failed';
+            DossierNotifier::notify($request, $event, 'user', Service::SERVICE_TRAINING);
+            if ($result === TrainingRequest::STATUS_PASSED) {
+                $request->logEvent('waiting_delivery');
+            }
         }
     }
 }

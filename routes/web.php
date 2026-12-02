@@ -280,6 +280,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Payment (after approval — bank transfer proof)
     Route::post('/training/{trainingRequest}/payment/proof', [TrainingController::class, 'uploadPaymentProof'])->name('training.payment.proof');
     Route::delete('/training/{trainingRequest}/payment/proof', [TrainingController::class, 'removePaymentProof'])->name('training.payment.proof.destroy');
+    // Certificate delivery choice (after passed / waiting_delivery)
+    Route::post('/training/{trainingRequest}/delivery', [TrainingController::class, 'chooseDelivery'])->name('training.delivery');
     Route::post('/training/{trainingRequest}/resubmit', [TrainingController::class, 'resubmit'])->name('training.resubmit');
     Route::get('/training/documents/{trainingDocument}/download', [TrainingController::class, 'downloadDocument'])->name('training.documents.download');
     Route::get('/training/documents/{trainingDocument}/preview', [TrainingController::class, 'previewDocument'])->name('training.documents.preview');

@@ -697,11 +697,25 @@ class DossierNotifier
                 "تهانينا! لقد نجحتم في دورة التكوين {$ref}. شهادتكم قيد الإعداد وستكون جاهزة قريبًا.",
                 'success',
             ],
+            'waiting_delivery' => [
+                'Formation réussie — choisissez le mode de remise',
+                "Félicitations ! Vous avez réussi la formation {$ref}. Choisissez comment vous souhaitez recevoir votre certificat depuis votre espace.",
+                'نجاح في التكوين — اختر طريقة تسليم الشهادة',
+                "تهانينا! لقد نجحتم في دورة التكوين {$ref}. اختروا طريقة تسليم الشهادة من حسابكم.",
+                'success',
+            ],
+            'delivery_chosen' => [
+                'Mode de remise enregistré',
+                "Le mode de remise du certificat pour la formation {$ref} a bien été enregistré.",
+                'تم تسجيل طريقة التسليم',
+                "تم تسجيل طريقة تسليم شهادة التكوين {$ref}.",
+                'info',
+            ],
             'failed' => [
                 'Formation non validée',
-                "Votre formation {$ref} n'a pas été validée. Consultez la note de l'administration pour plus de détails.",
+                "Votre formation {$ref} n'a pas été validée. Consultez la note de l'administration pour plus de détails. Vous avez droit à une autre chance en déposant une nouvelle demande.",
                 'لم يتم اجتياز التكوين',
-                "لم يتم اجتياز دورة التكوين {$ref}. يرجى الاطلاع على ملاحظة الإدارة للمزيد من التفاصيل.",
+                "لم يتم اجتياز دورة التكوين {$ref}. يرجى الاطلاع على ملاحظة الإدارة للمزيد من التفاصيل. لديك فرصة أخرى عبر إيداع طلب جديد.",
                 'danger',
             ],
             'certificate_issued' => [

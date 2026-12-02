@@ -293,6 +293,6 @@ test('a company request mirrors the result when every participant passes', funct
 
     $request->refresh();
 
-    expect($request->status)->toBe(TrainingRequest::STATUS_PASSED)
+    expect($request->status)->toBe(TrainingRequest::STATUS_WAITING_DELIVERY)
         ->and($request->result)->toBe(TrainingRequest::STATUS_PASSED);
 });

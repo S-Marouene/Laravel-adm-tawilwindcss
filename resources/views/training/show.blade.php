@@ -23,6 +23,7 @@
         'scheduled'          => 5,
         'in_progress'        => 5,
         'passed'             => 6,
+        'waiting_delivery'   => 6,
         'failed'             => 6,
         'served'             => 7,   // sentinel — all done
         'cancelled'          => match (true) {
@@ -75,7 +76,7 @@
             $i === 3 && $status === 'payment_pending'    => __('training.stepper_pending'),
             $i === 4 && $status === 'payment_confirmed'  => __('training.stepper_pending'),
             $i === 5 && $status === 'in_progress'        => __('training.stepper_current'),
-            $i === 6 && in_array($status, ['passed','failed']) => __('training.stepper_current'),
+            $i === 6 && in_array($status, ['passed','waiting_delivery','failed']) => __('training.stepper_current'),
             default => __('training.stepper_current'),
         };
         $alert = in_array($state, ['error', 'cancelled']);
@@ -99,9 +100,10 @@
         'payment_confirmed'     => ['bg-blue-100 text-blue-800', 'task_alt'],
         'scheduled'             => ['bg-indigo-100 text-indigo-800', 'calendar_today'],
         'in_progress'           => ['bg-sky-100 text-sky-800', 'play_circle'],
-        'passed'                => ['bg-emerald-100 text-emerald-800', 'workspace_premium'],
+        'passed'                => ['bg-amber-100 text-amber-800', 'workspace_premium'],
+        'waiting_delivery'      => ['bg-amber-100 text-amber-800', 'workspace_premium'],
         'failed'                => ['bg-red-100 text-red-800', 'cancel'],
-        'served'                => ['bg-teal-100 text-teal-800', 'handshake'],
+        'served'                => ['bg-amber-100 text-amber-800', 'handshake'],
         'cancelled'             => ['bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300', 'cancel'],
         default                 => ['bg-surface-container-high text-secondary', 'info'],
     };
@@ -112,7 +114,8 @@
         $status === 'draft'                               => 'draft',
         $status === 'needs_correction'                    => 'error',
         in_array($status, ['completed','under_consultation','payment_pending','payment_confirmed','scheduled','in_progress']) => 'info',
-        in_array($status, ['passed','served'])            => 'neutral',
+        in_array($status, ['passed','waiting_delivery'])  => 'delivery',
+        $status === 'served'                              => 'neutral',
         $status === 'failed'                              => 'error',
         default                                           => 'neutral',
     };
@@ -154,7 +157,7 @@
         $type === 'result_recorded'
             => ['bg-purple-600 text-white', 'grading', __('training.chip_result'), 'bg-purple-100 text-purple-800'],
         in_array($type, ['certificate_issued','certificate_collected','certificate_post_sent','certificate_post_delivered'])
-            => ['bg-teal-600 text-white', 'workspace_premium', __('training.chip_certificate'), 'bg-teal-100 text-teal-800'],
+            => ['bg-amber-600 text-white', 'workspace_premium', __('training.chip_certificate'), 'bg-amber-100 text-amber-800'],
         $type === 'cancelled'
             => ['bg-red-600 text-white', 'cancel', __('training.chip_alert'), 'bg-red-100 text-red-700'],
         default
@@ -377,7 +380,7 @@
                                             <p class="text-[10px] text-amber-800/80 mt-0.5">
                                                 {{ __('training.payment_proof_uploaded_on', ['date' => $proof->created_at->format('d/m/Y H:i')]) }}
                                                 @if ($tr->isPaymentProofVerified())
-                                                    · <span class="font-bold text-emerald-700">{{ __('training.payment_proof_verified') }}</span>
+                                                    · <span class="font-bold text-amber-700">{{ __('training.payment_proof_verified') }}</span>
                                                 @else
                                                     · <span class="font-bold">{{ __('training.payment_proof_pending_review') }}</span>
                                                 @endif
@@ -467,59 +470,7 @@
                 </section>
                 @endif
 
-                {{-- ── Passed + certificate panel ── --}}
-                @if (in_array($status, ['passed', 'served']))
-                <section class="bg-surface-container-lowest border {{ $status === 'served' ? 'border-teal-200 dark:border-teal-800/40' : 'border-emerald-200 dark:border-emerald-800/40' }} rounded-lg shadow-sm overflow-hidden mb-6 no-print">
-                    <div class="border-s-4 border-s-{{ $status === 'served' ? 'teal' : 'emerald' }}-500 p-5">
-                        <div class="flex items-start gap-3.5 mb-3">
-                            <div class="w-10 h-10 rounded {{ $status === 'served' ? 'bg-teal-100 text-teal-700' : 'bg-emerald-100 text-emerald-700' }} flex items-center justify-center flex-shrink-0">
-                                <span class="material-symbols-outlined text-xl" style="font-variation-settings:'FILL' 1" aria-hidden="true">workspace_premium</span>
-                            </div>
-                            <div class="flex-1 min-w-0">
-                                <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <h2 class="text-sm font-extrabold text-on-surface uppercase tracking-wide">
-                                        {{ __('training.certificate_title') }}
-                                        @if ($tr->certificate_number) — <span class="font-mono" dir="ltr">{{ $tr->certificate_number }}</span>@endif
-                                    </h2>
-                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded {{ $status === 'served' ? 'bg-teal-100 text-teal-800' : 'bg-emerald-500 text-white' }}">
-                                        {{ $status === 'served' ? __('training.cert_status_collected') : __('training.cert_status_ready') }}
-                                    </span>
-                                </div>
-                            </div>
-                        </div>
-                        @if ($tr->cert_status)
-                        <div class="rounded-lg border border-surface-dim bg-surface-container-low p-4">
-                            <div class="grid grid-cols-2 gap-3 text-xs">
-                                @if ($tr->certificate_number)
-                                <div>
-                                    <p class="font-bold text-secondary uppercase tracking-wider mb-0.5">{{ __('training.certificate_number') }}</p>
-                                    <p class="font-mono font-bold text-on-surface">{{ $tr->certificate_number }}</p>
-                                </div>
-                                @endif
-                                @if ($tr->valid_until)
-                                <div>
-                                    <p class="font-bold text-secondary uppercase tracking-wider mb-0.5">{{ __('training.valid_until') }}</p>
-                                    <p class="text-on-surface">{{ $tr->valid_until->format('d/m/Y') }}</p>
-                                </div>
-                                @endif
-                                @if ($tr->delivery_method)
-                                <div>
-                                    <p class="font-bold text-secondary uppercase tracking-wider mb-0.5">{{ __('training.delivery_title') }}</p>
-                                    <p class="text-on-surface">{{ __('training.delivery_method_' . $tr->delivery_method) }}</p>
-                                </div>
-                                @endif
-                            </div>
-                            @if ($tr->cert_status === 'ready' && $tr->isPickup())
-                                <p class="mt-3 text-[11px] text-secondary leading-relaxed flex items-start gap-1.5">
-                                    <span class="material-symbols-outlined text-primary text-sm shrink-0 mt-px" aria-hidden="true">storefront</span>
-                                    {{ __('training.approved_next_hint') }}
-                                </p>
-                            @endif
-                        </div>
-                        @endif
-                    </div>
-                </section>
-                @endif
+
 
                 {{-- ── Failed banner ── --}}
                 @if ($status === 'failed')
@@ -566,6 +517,165 @@
                             <span class="material-symbols-outlined text-base" aria-hidden="true">play_arrow</span>
                             {{ __('training.continue') }}
                         </a>
+                    </div>
+                </section>
+                @endif
+
+                {{-- ════════ ACTUALITÉ : CERTIFICAT / MODE DE REMISE (top, above lifecycle) ════════ --}}
+                @if (in_array($status, ['passed', 'waiting_delivery', 'served']))
+                <section class="bg-surface-container-lowest border border-amber-200 dark:border-amber-800/40 rounded-lg shadow-sm overflow-hidden mb-6 no-print">
+                    <div class="border-s-4 border-s-amber-500 p-5" @if(! $tr->hasCertificate() && ! $tr->delivery_method) x-data="{ method: '{{ old('delivery_method', $tr->delivery_method) }}' }" @endif>
+                        <div class="flex items-start gap-3.5 mb-4">
+                            <div class="w-10 h-10 rounded bg-amber-100 text-amber-700 flex items-center justify-center flex-shrink-0">
+                                <span class="material-symbols-outlined text-xl" style="font-variation-settings:'FILL' 1" aria-hidden="true">workspace_premium</span>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <h2 class="text-sm font-extrabold text-on-surface uppercase tracking-wide">
+                                        {{ __('training.certificate_title') }}
+                                        @if($tr->certificate_number) — <span class="font-mono" dir="ltr">{{ $tr->certificate_number }}</span>@endif
+                                    </h2>
+                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded {{ $tr->hasCertificate() ? 'bg-amber-100 text-amber-800' : 'bg-amber-600 text-white' }}">
+                                        {{ $tr->hasCertificate() ? __('training.cert_status_ready') : __('training.delivery_awaiting_title') }}
+                                    </span>
+                                </div>
+                                <p class="text-body-sm text-secondary mt-1">
+                                    {{ $tr->hasCertificate() ? __('training.cert_ready_message') : __('training.waiting_delivery_banner_d') }}
+                                </p>
+                            </div>
+                        </div>
+
+                        @if (! $tr->hasCertificate() && ! $tr->delivery_method)
+                            <p class="text-sm font-extrabold text-on-surface mb-1">{{ __('training.delivery_choose_title') }}</p>
+                            <p class="text-[11px] text-secondary mb-3">{{ __('training.delivery_choose_desc') }}</p>
+
+                            <form method="POST" action="{{ route('training.delivery', $tr) }}" class="space-y-3">
+                                @csrf
+                                <label class="flex items-start gap-3.5 bg-surface-container-low border border-surface-dim rounded p-3.5 opacity-60 select-none cursor-not-allowed">
+                                    <input type="radio" name="delivery_method" value="digital" disabled class="mt-0.5 rounded-full border-surface-dim" aria-disabled="true">
+                                    <div class="flex-1 min-w-0">
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <span class="material-symbols-outlined text-secondary text-base" aria-hidden="true">download</span>
+                                            <span class="text-xs font-bold text-on-surface">{{ __('training.delivery_method_digital') }}</span>
+                                            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">{{ __('training.delivery_soon') }}</span>
+                                        </div>
+                                        <p class="text-[11px] text-secondary mt-1">{{ __('training.delivery_digital_desc') }}</p>
+                                    </div>
+                                </label>
+
+                                <label class="flex items-start gap-3.5 bg-surface-container-low border rounded p-3.5 cursor-pointer transition-colors hover:border-primary/50 border-surface-dim has-[:checked]:border-amber-400 has-[:checked]:bg-amber-50/40">
+                                    <input type="radio" name="delivery_method" value="pickup" x-model="method" required class="mt-0.5 rounded-full border-surface-dim text-amber-600 focus:ring-amber-500">
+                                    <div class="flex-1 min-w-0">
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <span class="material-symbols-outlined text-amber-700 text-base" aria-hidden="true">storefront</span>
+                                            <span class="text-xs font-bold text-on-surface">{{ __('training.delivery_method_pickup') }}</span>
+                                            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-600 text-white">{{ __('training.delivery_available') }}</span>
+                                        </div>
+                                        <p class="text-[11px] text-secondary mt-1">{{ __('training.delivery_pickup_desc') }}</p>
+                                    </div>
+                                </label>
+
+                                <label class="flex items-start gap-3.5 bg-surface-container-low border border-surface-dim rounded p-3.5 opacity-60 select-none cursor-not-allowed">
+                                    <input type="radio" name="delivery_method" value="post" disabled class="mt-0.5 rounded-full border-surface-dim" aria-disabled="true">
+                                    <div class="flex-1 min-w-0">
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <span class="material-symbols-outlined text-secondary text-base" aria-hidden="true">local_shipping</span>
+                                            <span class="text-xs font-bold text-on-surface">{{ __('training.delivery_method_post') }}</span>
+                                            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">{{ __('training.delivery_soon') }}</span>
+                                        </div>
+                                        <p class="text-[11px] text-secondary mt-1">{{ __('training.delivery_post_desc') }}</p>
+                                    </div>
+                                </label>
+
+                                @error('delivery_method')<p class="text-[11px] font-semibold text-error">{{ $message }}</p>@enderror
+                                <div class="flex justify-end">
+                                    <button type="submit" class="bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-[11px] uppercase tracking-widest px-4 py-2.5 rounded shadow-sm transition-colors">
+                                        {{ __('training.delivery_save') }}
+                                    </button>
+                                </div>
+                            </form>
+                        @elseif (! $tr->hasCertificate() && $tr->delivery_method)
+                            <div x-data="{ changeOpen: false, method: '{{ old('delivery_method', $tr->delivery_method) }}' }" class="space-y-3">
+                                <div class="rounded border border-amber-200 bg-amber-50/30 p-3.5 text-xs">
+                                    <p class="font-extrabold text-on-surface flex items-center gap-1.5">
+                                        <span class="material-symbols-outlined text-[14px] text-amber-700" style="font-variation-settings:'FILL' 1" aria-hidden="true">check_circle</span>
+                                        {{ __('training.delivery_chosen_title') }}
+                                    </p>
+                                    <p class="text-secondary mt-1">
+                                        {{ __('training.delivery_method_' . $tr->delivery_method) }}
+                                        @if($tr->delivery_choice_at) — {{ __('training.delivery_chosen_on', ['date' => $tr->delivery_choice_at->format('d/m/Y à H:i')]) }} @endif
+                                    </p>
+                                    <p class="text-secondary mt-2">{{ __('training.delivery_awaiting_cert') }}</p>
+                                </div>
+
+                                <button type="button" x-on:click="changeOpen = !changeOpen"
+                                        class="inline-flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-800 hover:bg-amber-100 transition-colors">
+                                    <span class="material-symbols-outlined text-base" style="font-variation-settings:'FILL' 1" aria-hidden="true">published_with_changes</span>
+                                    <span x-text="changeOpen ? '{{ __('training.delivery_change_close') }}' : '{{ __('training.delivery_change_open') }}'">{{ __('training.delivery_change_open') }}</span>
+                                    <span class="material-symbols-outlined text-base transition-transform duration-200" :class="changeOpen && 'rotate-180'" aria-hidden="true">expand_more</span>
+                                </button>
+
+                                <div x-show="changeOpen" x-cloak class="rounded border border-surface-dim bg-surface-container-lowest p-3.5">
+                                    <p class="text-[10px] uppercase tracking-wider font-extrabold text-secondary mb-2.5">{{ __('training.delivery_change_others') }}</p>
+                                    <form method="POST" action="{{ route('training.delivery', $tr) }}" class="space-y-3">
+                                        @csrf
+                                        <label class="flex items-start gap-3.5 bg-surface-container-low border border-surface-dim rounded p-3.5 opacity-60 select-none cursor-not-allowed">
+                                            <input type="radio" name="delivery_method" value="digital" disabled class="mt-0.5 rounded-full border-surface-dim" aria-disabled="true">
+                                            <div class="flex-1 min-w-0">
+                                                <div class="flex flex-wrap items-center gap-2">
+                                                    <span class="material-symbols-outlined text-secondary text-base" aria-hidden="true">download</span>
+                                                    <span class="text-xs font-bold text-on-surface">{{ __('training.delivery_method_digital') }}</span>
+                                                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">{{ __('training.delivery_soon') }}</span>
+                                                </div>
+                                            </div>
+                                        </label>
+
+                                        <label class="flex items-start gap-3.5 bg-surface-container-low border rounded p-3.5 cursor-pointer transition-colors hover:border-primary/50 border-surface-dim has-[:checked]:border-amber-400 has-[:checked]:bg-amber-50/40">
+                                            <input type="radio" name="delivery_method" value="pickup" x-model="method" required class="mt-0.5 rounded-full border-surface-dim text-amber-600 focus:ring-amber-500">
+                                            <div class="flex-1 min-w-0">
+                                                <div class="flex flex-wrap items-center gap-2">
+                                                    <span class="material-symbols-outlined text-amber-700 text-base" aria-hidden="true">storefront</span>
+                                                    <span class="text-xs font-bold text-on-surface">{{ __('training.delivery_method_pickup') }}</span>
+                                                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-600 text-white">{{ __('training.delivery_available') }}</span>
+                                                </div>
+                                                <p class="text-[11px] text-secondary mt-1">{{ __('training.delivery_pickup_desc') }}</p>
+                                            </div>
+                                        </label>
+
+                                        <label class="flex items-start gap-3.5 bg-surface-container-low border border-surface-dim rounded p-3.5 opacity-60 select-none cursor-not-allowed">
+                                            <input type="radio" name="delivery_method" value="post" disabled class="mt-0.5 rounded-full border-surface-dim" aria-disabled="true">
+                                            <div class="flex-1 min-w-0">
+                                                <div class="flex flex-wrap items-center gap-2">
+                                                    <span class="material-symbols-outlined text-secondary text-base" aria-hidden="true">local_shipping</span>
+                                                    <span class="text-xs font-bold text-on-surface">{{ __('training.delivery_method_post') }}</span>
+                                                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">{{ __('training.delivery_soon') }}</span>
+                                                </div>
+                                            </div>
+                                        </label>
+
+                                        @error('delivery_method')<p class="text-[11px] font-semibold text-error">{{ $message }}</p>@enderror
+                                        <div class="flex justify-end">
+                                            <button type="submit" class="bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-[11px] uppercase tracking-widest px-4 py-2.5 rounded shadow-sm transition-colors">
+                                                {{ __('training.delivery_save') }}
+                                            </button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        @elseif ($tr->hasCertificate())
+                            <dl class="space-y-2 text-xs">
+                                <div class="flex justify-between gap-3">
+                                    <dt class="text-secondary font-medium">{{ __('training.certificate_number') }}</dt>
+                                    <dd class="text-on-surface font-mono font-bold">{{ $tr->certificate_number }}</dd>
+                                </div>
+                                @if ($tr->delivery_method)
+                                <div class="flex justify-between gap-3">
+                                    <dt class="text-secondary font-medium">{{ __('training.delivery_title') }}</dt>
+                                    <dd class="text-on-surface">{{ __('training.delivery_method_' . $tr->delivery_method) }}</dd>
+                                </div>
+                                @endif
+                            </dl>
+                        @endif
                     </div>
                 </section>
                 @endif
@@ -804,7 +914,7 @@
 
                         <div class="h-2"></div>
 
-                        {{-- Contextual status alert --}}
+                        {{-- Contextual status alert / hero updates --}}
                         @if ($heroAlert === 'info')
                             <div class="flex items-start gap-2.5 bg-amber-50 border border-amber-300 rounded px-3.5 py-2.5 text-xs">
                                 <span class="material-symbols-outlined text-amber-600 text-base mt-px" aria-hidden="true">hourglass_bottom</span>
@@ -824,7 +934,7 @@
                             </div>
                         @elseif ($heroAlert === 'neutral')
                             <div class="flex items-start gap-2.5 bg-surface-container-low border border-surface-dim rounded px-3.5 py-2.5 text-xs">
-                                <span class="material-symbols-outlined text-secondary text-base mt-px" aria-hidden="true">{{ $status === 'served' ? 'handshake' : ($status === 'passed' ? 'workspace_premium' : 'hourglass_top') }}</span>
+                                <span class="material-symbols-outlined text-secondary text-base mt-px" aria-hidden="true">{{ $status === 'served' ? 'handshake' : 'workspace_premium' }}</span>
                                 <div class="font-bold text-on-surface leading-relaxed">
                                     {{ $tr->statusLabel() }}
                                     <span class="font-normal text-secondary"> — {{ __('training.review_note') }}</span>
@@ -880,7 +990,7 @@
                                         @foreach ($tr->sessions as $session)
                                             @php
                                                 $attCls = match($session->attendance) {
-                                                    'present' => 'bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-800/40',
+                                                    'present' => 'bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-900/30 dark:text-amber-300 dark:border-amber-800/40',
                                                     'excused' => 'bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-900/30 dark:text-blue-300 dark:border-blue-800/40',
                                                     default   => 'bg-red-100 text-red-800 border-red-200 dark:bg-red-900/30 dark:text-red-300 dark:border-red-800/40',
                                                 };
@@ -947,12 +1057,12 @@
                                     {{ __('training.payment_proof_view') }} — {{ $paidProof->original_name }}
                                 </a>
                                 @endif
-                                <div class="mt-3 flex items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50/60 px-4 py-3 dark:border-emerald-800/40 dark:bg-emerald-900/10">
+                                <div class="mt-3 flex items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50/60 px-4 py-3 dark:border-amber-800/40 dark:bg-amber-900/10">
                                     <div class="flex items-center gap-2.5">
-                                        <span class="material-symbols-outlined text-emerald-600 text-lg" aria-hidden="true">check_circle</span>
-                                        <span class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">{{ __('training.status_payment_confirmed') }}</span>
+                                        <span class="material-symbols-outlined text-amber-600 text-lg" aria-hidden="true">check_circle</span>
+                                        <span class="text-[11px] font-extrabold uppercase tracking-wider text-amber-800 dark:text-amber-300">{{ __('training.status_payment_confirmed') }}</span>
                                     </div>
-                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 whitespace-nowrap">{{ __('training.payment_proof') }}</span>
+                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 whitespace-nowrap">{{ __('training.payment_proof') }}</span>
                                 </div>
                             </div>
                         </div>
@@ -962,9 +1072,9 @@
                         @php $userResultRows = $resultRows ?? collect(); @endphp
                         @if ($userResultRows->isNotEmpty())
                         @php $allPassed = $userResultRows->every(fn ($row) => $row['result'] === 'passed'); @endphp
-                        <div class="bg-surface-container-lowest border {{ $allPassed ? 'border-emerald-200 dark:border-emerald-800/40' : 'border-red-200 dark:border-red-800/40' }} rounded-lg shadow-sm overflow-hidden">
+                        <div class="bg-surface-container-lowest border {{ $allPassed ? 'border-amber-200 dark:border-amber-800/40' : 'border-red-200 dark:border-red-800/40' }} rounded-lg shadow-sm overflow-hidden">
                             <div class="flex items-center gap-2.5 p-5 md:px-6 border-b border-surface-dim">
-                                <span class="w-8 h-8 rounded {{ $allPassed ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700' }} flex items-center justify-center shrink-0">
+                                <span class="w-8 h-8 rounded {{ $allPassed ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700' }} flex items-center justify-center shrink-0">
                                     <span class="material-symbols-outlined text-base" aria-hidden="true">grading</span>
                                 </span>
                                 <div>
@@ -977,7 +1087,7 @@
                             <div class="p-5 md:p-6 space-y-3">
                                 @foreach ($userResultRows as $row)
                                     @php $rowPassed = $row['result'] === 'passed'; @endphp
-                                    <div class="rounded-lg border {{ $rowPassed ? 'border-emerald-200 bg-emerald-50/40 dark:border-emerald-800/40 dark:bg-emerald-900/10' : 'border-red-200 bg-red-50/40 dark:border-red-800/40 dark:bg-red-900/10' }} px-4 py-3">
+                                    <div class="rounded-lg border {{ $rowPassed ? 'border-amber-200 bg-amber-50/40 dark:border-amber-800/40 dark:bg-amber-900/10' : 'border-red-200 bg-red-50/40 dark:border-red-800/40 dark:bg-red-900/10' }} px-4 py-3">
                                         <div class="flex flex-wrap items-center justify-between gap-2">
                                             <div class="min-w-0">
                                                 <p class="text-sm font-bold text-on-surface truncate">{{ $row['name'] ?: '—' }}</p>
@@ -985,7 +1095,7 @@
                                                     <p class="text-[11px] text-secondary" dir="ltr">CIN: {{ $row['cin'] }}</p>
                                                 @endif
                                             </div>
-                                            <span class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold {{ $rowPassed ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300' }}">
+                                            <span class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold {{ $rowPassed ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' : 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300' }}">
                                                 <span class="material-symbols-outlined text-sm" style="font-variation-settings:'FILL' 1" aria-hidden="true">{{ $rowPassed ? 'workspace_premium' : 'cancel' }}</span>
                                                 {{ __('training.result_' . $row['result']) }}
                                             </span>
@@ -1109,7 +1219,7 @@
                                                         </div>
                                                     </div>
                                                 </div>
-                                                <span class="shrink-0 rounded px-2 py-0.5 text-[10px] font-bold {{ $groupComplete ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300' : 'bg-surface-dim text-secondary' }}" dir="ltr">{{ $groupDone }}/{{ $groupTotal }}</span>
+                                                <span class="shrink-0 rounded px-2 py-0.5 text-[10px] font-bold {{ $groupComplete ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300' : 'bg-surface-dim text-secondary' }}" dir="ltr">{{ $groupDone }}/{{ $groupTotal }}</span>
                                             </div>
 
                                             <div class="space-y-2.5 p-3">

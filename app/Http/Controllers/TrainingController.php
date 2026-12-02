@@ -9,6 +9,7 @@ use App\Models\TrainingRequest;
 use App\Models\Service;
 use App\Services\DossierNotifier;
 use App\Services\TrainingResultService;
+use App\Services\ActivityLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -260,6 +261,59 @@ class TrainingController extends Controller
     // =========================================================================
     // Payment — upload proof of payment (bank transfer)
     // =========================================================================
+
+    // =========================================================================
+    // Choose delivery method (after passed/waiting_delivery)
+    // =========================================================================
+
+    public function chooseDelivery(Request $request, TrainingRequest $trainingRequest): RedirectResponse
+    {
+        if ($trainingRequest->user_id !== auth()->id()) abort(403);
+
+        $allowedStatuses = [TrainingRequest::STATUS_PASSED, TrainingRequest::STATUS_WAITING_DELIVERY];
+        if (! in_array($trainingRequest->status, $allowedStatuses, true)) {
+            return redirect()->route('training.show', $trainingRequest)
+                ->withErrors(['delivery_method' => __('training.delivery_not_available_yet')]);
+        }
+
+        if ($trainingRequest->hasCertificate()) {
+            return redirect()->route('training.show', $trainingRequest)
+                ->withErrors(['delivery_method' => __('training.delivery_not_available_yet')]);
+        }
+
+        $validated = $request->validate([
+            'delivery_method' => ['required', 'in:pickup'],
+        ]);
+
+        $deliveryMethod = $validated['delivery_method'];
+
+        $trainingRequest->update([
+            'delivery_method'    => $deliveryMethod,
+            'post_address'       => null,
+            'delivery_choice_at' => now(),
+        ]);
+
+        $trainingRequest->logEvent('delivery_chosen', null, [
+            'method'  => $deliveryMethod,
+            'address' => $deliveryMethod === TrainingRequest::DELIVERY_POST ? $validated['post_address'] : null,
+        ]);
+
+        ActivityLogger::log(
+            'training_update',
+            "Training — Delivery method chosen: {$deliveryMethod} for {$trainingRequest->reference} by {$trainingRequest->nom_prenom}",
+            $trainingRequest,
+            [
+                'method'    => $deliveryMethod,
+                'applicant' => $trainingRequest->nom_prenom,
+                'reference' => $trainingRequest->reference,
+            ]
+        );
+
+        DossierNotifier::notify($trainingRequest, 'delivery_chosen', 'admin', Service::SERVICE_TRAINING);
+
+        return redirect()->route('training.show', $trainingRequest)
+            ->with('success', __('training.delivery_saved'));
+    }
 
     public function uploadPaymentProof(Request $request, TrainingRequest $trainingRequest): RedirectResponse
     {

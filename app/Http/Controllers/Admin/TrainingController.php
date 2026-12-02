@@ -484,8 +484,9 @@ class TrainingController extends Controller
             'result_note.ar'  => ['nullable', 'string', 'max:2000'],
         ]);
 
-        $newStatus = $validated['result'] === 'passed'
-            ? TrainingRequest::STATUS_PASSED
+        $isPassed = $validated['result'] === 'passed';
+        $newStatus = $isPassed
+            ? TrainingRequest::STATUS_WAITING_DELIVERY
             : TrainingRequest::STATUS_FAILED;
 
         $trainingRequest->update([
@@ -500,8 +501,12 @@ class TrainingController extends Controller
             'result' => $validated['result'],
         ]);
 
-        $event = $validated['result'] === 'passed' ? 'passed' : 'failed';
+        $event = $isPassed ? 'waiting_delivery' : 'failed';
         DossierNotifier::notify($trainingRequest, $event, 'user', Service::SERVICE_TRAINING);
+
+        if ($isPassed) {
+            $trainingRequest->logEvent('waiting_delivery');
+        }
 
         return redirect()->route('admin.training.show', $trainingRequest)
             ->with('success', __('training.admin_result_recorded'));
@@ -517,7 +522,8 @@ class TrainingController extends Controller
         AdminScope::authorizeService(Service::SERVICE_TRAINING);
         AdminScope::authorize($trainingRequest);
 
-        if ($trainingRequest->status !== TrainingRequest::STATUS_PASSED) {
+        $allowedStatuses = [TrainingRequest::STATUS_PASSED, TrainingRequest::STATUS_WAITING_DELIVERY];
+        if (! in_array($trainingRequest->status, $allowedStatuses, true)) {
             return back()->withErrors(['status' => 'Certificate can only be issued for a passed formation.']);
         }
 
@@ -526,19 +532,22 @@ class TrainingController extends Controller
         }
 
         $validated = $request->validate([
-            'delivery_method'       => ['required', 'in:pickup,post'],
+            'delivery_method'       => ['required', 'in:pickup'],
             'pickup_governorate_id' => ['nullable', 'integer', 'exists:governorates,id'],
             'pickup_delegation_id'  => ['nullable', 'integer', 'exists:delegations,id'],
-            'post_recipient'        => ['required_if:delivery_method,post', 'nullable', 'string', 'max:255'],
-            'post_phone'            => ['nullable', 'string', 'max:40'],
-            'post_address'          => ['required_if:delivery_method,post', 'nullable', 'string', 'max:500'],
-            'post_tracking'         => ['nullable', 'string', 'max:60'],
             'valid_until'           => ['nullable', 'date', 'after_or_equal:today'],
             'certificate_number'    => ['nullable', 'string', 'max:50'],
         ]);
 
-        if ($validated['delivery_method'] === TrainingRequest::DELIVERY_PICKUP && empty($validated['pickup_governorate_id'])) {
+        if (empty($validated['pickup_governorate_id'])) {
             return back()->withErrors(['pickup_governorate_id' => 'A pickup governorate is required.']);
+        }
+
+        $delegation = !empty($validated['pickup_delegation_id'])
+            ? \App\Models\Delegation::find($validated['pickup_delegation_id'])
+            : null;
+        if ($delegation && (int) $delegation->governorate_id !== (int) $validated['pickup_governorate_id']) {
+            return back()->withErrors(['pickup_delegation_id' => 'The selected delegation does not belong to the selected governorate.']);
         }
 
         $certRef = $validated['certificate_number'] ?: TrainingRequest::makeReference($trainingRequest);
@@ -548,14 +557,14 @@ class TrainingController extends Controller
             'issued_by'             => auth()->id(),
             'issued_at'             => now()->toDateString(),
             'valid_until'           => $validated['valid_until'] ?? null,
-            'delivery_method'       => $validated['delivery_method'],
+            'delivery_method'       => TrainingRequest::DELIVERY_PICKUP,
             'certificate_number'    => $certRef,
-            'pickup_governorate_id' => $validated['pickup_governorate_id'] ?? null,
-            'pickup_delegation_id'  => $validated['pickup_delegation_id'] ?? null,
-            'post_recipient'        => $validated['post_recipient'] ?? null,
-            'post_phone'            => $validated['post_phone'] ?? null,
-            'post_address'          => $validated['post_address'] ?? null,
-            'post_tracking'         => $validated['post_tracking'] ?? null,
+            'pickup_governorate_id' => $validated['pickup_governorate_id'],
+            'pickup_delegation_id'  => $delegation?->id,
+            'post_recipient'        => null,
+            'post_phone'            => null,
+            'post_address'          => null,
+            'post_tracking'         => null,
         ]);
 
         $trainingRequest->logEvent('certificate_issued', null, [
