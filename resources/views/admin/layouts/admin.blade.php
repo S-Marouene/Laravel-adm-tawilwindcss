@@ -32,6 +32,7 @@
             <link rel="preconnect" href="https://fonts.bunny.net">
             <link href="https://fonts.bunny.net/css?family=inter:300,400,500,600,700,800&display=swap" rel="stylesheet">
         @endif
+        <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet">
 
         @vite(['resources/css/app.css', 'resources/js/app.js'])
 
@@ -82,10 +83,8 @@
                 <!-- Sidebar Navigation -->
                 <nav class="p-3 space-y-0.5 ynex-sidebar-scroll" style="height: calc(100vh - 5rem); overflow-y: auto;">
                     <a href="{{ route('admin.dashboard') }}" data-tooltip="{{ __('nav.dashboard') }}" class="sidebar-nav-link flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-all duration-200 {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}">
-                        <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
-                        </svg>
-                        <span x-show="!collapsed" class="truncate">{{ __('nav.dashboard') }}</span>
+                        <span class="material-symbols-outlined flex-shrink-0 text-xl leading-none" aria-hidden="true">dashboard</span>
+                        <span x-show="!collapsed" class="truncate" title="{{ __('nav.dashboard') }}">{{ __('nav.dashboard') }}</span>
                     </a>
 
                     <div class="pt-4 pb-1" x-show="!collapsed">
@@ -94,28 +93,22 @@
 
                     @can('view users')
                     <a href="{{ route('admin.users.index') }}" data-tooltip="{{ __('admin.users') }}" class="sidebar-nav-link flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-all duration-200 {{ request()->routeIs('admin.users.*') ? 'active' : '' }}">
-                        <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197m13.5-9a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0z"/>
-                        </svg>
-                        <span x-show="!collapsed" class="truncate">{{ __('admin.users') }}</span>
+                        <span class="material-symbols-outlined flex-shrink-0 text-xl leading-none" aria-hidden="true">people</span>
+                        <span x-show="!collapsed" class="truncate" title="{{ __('admin.users') }}">{{ __('admin.users') }}</span>
                     </a>
                     @endcan
 
                     @can('view roles')
                     <a href="{{ route('admin.roles.index') }}" data-tooltip="{{ __('admin.roles') }}" class="sidebar-nav-link flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-all duration-200 {{ request()->routeIs('admin.roles.*') ? 'active' : '' }}">
-                        <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
-                        </svg>
-                        <span x-show="!collapsed" class="truncate">{{ __('admin.roles') }}</span>
+                        <span class="material-symbols-outlined flex-shrink-0 text-xl leading-none" aria-hidden="true">person_add</span>
+                        <span x-show="!collapsed" class="truncate" title="{{ __('admin.roles') }}">{{ __('admin.roles') }}</span>
                     </a>
                     @endcan
 
                     @can('view permissions')
                     <a href="{{ route('admin.permissions.index') }}" data-tooltip="{{ __('admin.permissions') }}" class="sidebar-nav-link flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-all duration-200 {{ request()->routeIs('admin.permissions.*') ? 'active' : '' }}">
-                        <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/>
-                        </svg>
-                        <span x-show="!collapsed" class="truncate">{{ __('admin.permissions') }}</span>
+                        <span class="material-symbols-outlined flex-shrink-0 text-xl leading-none" aria-hidden="true">policy</span>
+                        <span x-show="!collapsed" class="truncate" title="{{ __('admin.permissions') }}">{{ __('admin.permissions') }}</span>
                     </a>
                     @endcan
 
@@ -128,10 +121,8 @@
                     <div x-data="{ advancedOpen: {{ request()->routeIs('admin.advanced-ui.*') ? 'true' : 'false' }} }" class="space-y-0.5">
                         <button @click="advancedOpen = !advancedOpen; if(collapsed) collapsed = false" data-tooltip="{{ __('nav.advanced_ui') }}" class="sidebar-nav-link flex items-center justify-between w-full gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-all duration-200 {{ request()->routeIs('admin.advanced-ui.*') ? 'active' : '' }}">
                             <div class="flex items-center gap-3 min-w-0">
-                                <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/>
-                                </svg>
-                                <span x-show="!collapsed" class="truncate">{{ __('nav.advanced_ui') }}</span>
+                                <span class="material-symbols-outlined flex-shrink-0 text-xl leading-none" aria-hidden="true">extension</span>
+                                <span x-show="!collapsed" class="truncate" title="{{ __('nav.advanced_ui') }}">{{ __('nav.advanced_ui') }}</span>
                             </div>
                             <svg x-show="!collapsed" class="w-4 h-4 flex-shrink-0 text-outline transition-transform duration-200" :class="{ 'rotate-180': advancedOpen }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
@@ -140,52 +131,36 @@
 
                         <div x-show="advancedOpen || collapsed" class="space-y-0.5 {{ app()->getLocale() === 'ar' ? 'pr-4' : 'pl-4' }}">
                             <a href="{{ route('admin.advanced-ui.stepper') }}" data-tooltip="{{ __('nav.stepper') }}" class="sidebar-nav-link flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg transition-all duration-200 {{ request()->routeIs('admin.advanced-ui.stepper') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 4v11"/>
-                                </svg>
-                                <span x-show="!collapsed" class="truncate">{{ __('nav.stepper') }}</span>
+                                <span class="material-symbols-outlined flex-shrink-0 text-lg leading-none" aria-hidden="true">list_alt</span>
+                                <span x-show="!collapsed" class="truncate" title="{{ __('nav.stepper') }}">{{ __('nav.stepper') }}</span>
                             </a>
                             <a href="{{ route('admin.advanced-ui.modals') }}" data-tooltip="{{ __('nav.modals') }}" class="sidebar-nav-link flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg transition-all duration-200 {{ request()->routeIs('admin.advanced-ui.modals') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 14v3m4-3v3m4-3v3M3 21h18M3 10h18M3 7l9-4 9 4M3 10v11h18V10"/>
-                                </svg>
-                                <span x-show="!collapsed" class="truncate">{{ __('nav.modals') }}</span>
+                                <span class="material-symbols-outlined flex-shrink-0 text-lg leading-none" aria-hidden="true">window</span>
+                                <span x-show="!collapsed" class="truncate" title="{{ __('nav.modals') }}">{{ __('nav.modals') }}</span>
                             </a>
                             <a href="{{ route('admin.advanced-ui.accordions') }}" data-tooltip="{{ __('nav.accordions') }}" class="sidebar-nav-link flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg transition-all duration-200 {{ request()->routeIs('admin.advanced-ui.accordions') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-                                </svg>
-                                <span x-show="!collapsed" class="truncate">{{ __('nav.accordions') }}</span>
+                                <span class="material-symbols-outlined flex-shrink-0 text-lg leading-none" aria-hidden="true">keyboard_arrow_down</span>
+                                <span x-show="!collapsed" class="truncate" title="{{ __('nav.accordions') }}">{{ __('nav.accordions') }}</span>
                             </a>
                             <a href="{{ route('admin.advanced-ui.tabs') }}" data-tooltip="{{ __('nav.tabs') }}" class="sidebar-nav-link flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg transition-all duration-200 {{ request()->routeIs('admin.advanced-ui.tabs') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2"/>
-                                </svg>
-                                <span x-show="!collapsed" class="truncate">{{ __('nav.tabs') }}</span>
+                                <span class="material-symbols-outlined flex-shrink-0 text-lg leading-none" aria-hidden="true">tab</span>
+                                <span x-show="!collapsed" class="truncate" title="{{ __('nav.tabs') }}">{{ __('nav.tabs') }}</span>
                             </a>
                             <a href="{{ route('admin.advanced-ui.carousel') }}" data-tooltip="{{ __('nav.carousel') }}" class="sidebar-nav-link flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg transition-all duration-200 {{ request()->routeIs('admin.advanced-ui.carousel') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/>
-                                </svg>
-                                <span x-show="!collapsed" class="truncate">{{ __('nav.carousel') }}</span>
+                                <span class="material-symbols-outlined flex-shrink-0 text-lg leading-none" aria-hidden="true">carousel</span>
+                                <span x-show="!collapsed" class="truncate" title="{{ __('nav.carousel') }}">{{ __('nav.carousel') }}</span>
                             </a>
                             <a href="{{ route('admin.advanced-ui.tooltips') }}" data-tooltip="{{ __('nav.tooltips') }}" class="sidebar-nav-link flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg transition-all duration-200 {{ request()->routeIs('admin.advanced-ui.tooltips') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                                </svg>
-                                <span x-show="!collapsed" class="truncate">{{ __('nav.tooltips') }}</span>
+                                <span class="material-symbols-outlined flex-shrink-0 text-lg leading-none" aria-hidden="true">tooltip</span>
+                                <span x-show="!collapsed" class="truncate" title="{{ __('nav.tooltips') }}">{{ __('nav.tooltips') }}</span>
                             </a>
                             <a href="{{ route('admin.advanced-ui.dropdowns') }}" data-tooltip="{{ __('nav.dropdowns') }}" class="sidebar-nav-link flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg transition-all duration-200 {{ request()->routeIs('admin.advanced-ui.dropdowns') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-                                </svg>
-                                <span x-show="!collapsed" class="truncate">{{ __('nav.dropdowns') }}</span>
+                                <span class="material-symbols-outlined flex-shrink-0 text-lg leading-none" aria-hidden="true">expand_more</span>
+                                <span x-show="!collapsed" class="truncate" title="{{ __('nav.dropdowns') }}">{{ __('nav.dropdowns') }}</span>
                             </a>
                             <a href="{{ route('admin.advanced-ui.sweet-alerts') }}" data-tooltip="{{ __('nav.sweet_alerts') }}" class="sidebar-nav-link flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg transition-all duration-200 {{ request()->routeIs('admin.advanced-ui.sweet-alerts') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                                </svg>
-                                <span x-show="!collapsed" class="truncate">{{ __('nav.sweet_alerts') }}</span>
+                                <span class="material-symbols-outlined flex-shrink-0 text-lg leading-none" aria-hidden="true">announcement</span>
+                                <span x-show="!collapsed" class="truncate" title="{{ __('nav.sweet_alerts') }}">{{ __('nav.sweet_alerts') }}</span>
                             </a>
                         </div>
                     </div>
@@ -201,10 +176,8 @@
                     @can('view prevention-dossiers')
                     @if(auth()->user()->hasService(App\Models\Service::SERVICE_PREVENTION))
                     <a href="{{ route('admin.prevention-dossiers.index') }}" data-tooltip="Prevention Dossiers" class="sidebar-nav-link flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-all duration-200 {{ request()->routeIs('admin.prevention-dossiers.*') ? 'active' : '' }}">
-                        <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414A1 1 0 0119 9.414V19a2 2 0 01-2 2z"/>
-                        </svg>
-                        <span x-show="!collapsed" class="truncate">Prevention Dossiers</span>
+                        <span class="material-symbols-outlined flex-shrink-0 text-xl leading-none" aria-hidden="true">assignment</span>
+                        <span x-show="!collapsed" class="truncate" title="Prevention Dossiers">Prevention Dossiers</span>
                     </a>
                     @endif
                     @endcan
@@ -213,10 +186,8 @@
                     @can('view internal-intervention-plan')
                     @if(auth()->user()->hasService(App\Models\Service::SERVICE_INTERNAL_INTERVENTION_PLAN))
                     <a href="{{ route('admin.internal-intervention-plan.index') }}" data-tooltip="{{ __('services.internal_intervention_plan') }}" class="sidebar-nav-link flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-all duration-200 {{ request()->routeIs('admin.internal-intervention-plan.*') ? 'active' : '' }}">
-                        <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/>
-                        </svg>
-                        <span x-show="!collapsed" class="truncate">{{ __('services.internal_intervention_plan') }}</span>
+                        <span class="material-symbols-outlined flex-shrink-0 text-xl leading-none" aria-hidden="true">description</span>
+                        <span x-show="!collapsed" class="truncate" title="{{ __('services.internal_intervention_plan') }}">{{ __('services.internal_intervention_plan') }}</span>
                     </a>
                     @endif
                     @endcan
@@ -225,10 +196,8 @@
                     @can('view safety-file-dossiers')
                     @if(auth()->user()->hasService(App\Models\Service::SERVICE_SAFETY_FILE_HABITATION))
                     <a href="{{ route('admin.safety-file-public.index') }}" data-tooltip="{{ __('services.safety_file_public') }}" class="sidebar-nav-link flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-all duration-200 {{ request()->routeIs('admin.safety-file-public.*') ? 'active' : '' }}">
-                        <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V7a2 2 0 00-2-2H5a2 2 0 00-2 2v14m9-14v14m-9-5h18M3 7l5-4h13a1 1 0 011 1v3"/>
-                        </svg>
-                        <span x-show="!collapsed" class="truncate">{{ __('services.safety_file_public') }}</span>
+                        <span class="material-symbols-outlined flex-shrink-0 text-xl leading-none" aria-hidden="true">apartment</span>
+                        <span x-show="!collapsed" class="truncate" title="{{ __('services.safety_file_public') }}">{{ __('services.safety_file_public') }}</span>
                     </a>
                     @endif
                     @endcan
@@ -237,10 +206,8 @@
                     @can('view safety-file-dossiers')
                     @if(auth()->user()->hasService(App\Models\Service::SERVICE_SAFETY_FILE_HAZARDOUS))
                     <a href="{{ route('admin.safety-file-hazardous.index') }}" data-tooltip="{{ __('services.safety_file_hazardous') }}" class="sidebar-nav-link flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-all duration-200 {{ request()->routeIs('admin.safety-file-hazardous.*') ? 'active' : '' }}">
-                        <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
-                        </svg>
-                        <span x-show="!collapsed" class="truncate">{{ __('services.safety_file_hazardous') }}</span>
+                        <span class="material-symbols-outlined flex-shrink-0 text-xl leading-none" aria-hidden="true">warning</span>
+                        <span x-show="!collapsed" class="truncate" title="{{ __('services.safety_file_hazardous') }}">{{ __('services.safety_file_hazardous') }}</span>
                     </a>
                     @endif
                     @endcan
@@ -249,10 +216,8 @@
                     @can('view rescue-certificates')
                     @if(auth()->user()->hasService(App\Models\Service::SERVICE_RESCUE_CERTIFICATE))
                     <a href="{{ route('admin.rescue-certificates.index') }}" data-tooltip="Rescue Certificates" class="sidebar-nav-link flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-all duration-200 {{ request()->routeIs('admin.rescue-certificates.*') ? 'active' : '' }}">
-                        <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1h-1m1 1h1M4 20h16a1 1 0 001-1V9a1 1 0 00-1-1h-4.586l-2.707-2.707A1 1 0 0012.414 5H4a1 1 0 00-1 1v13a1 1 0 001 1z"/>
-                        </svg>
-                        <span x-show="!collapsed" class="truncate">Rescue Certificates</span>
+                        <span class="material-symbols-outlined flex-shrink-0 text-xl leading-none" aria-hidden="true">medical_services</span>
+                        <span x-show="!collapsed" class="truncate" title="Rescue Certificates">Rescue Certificates</span>
                     </a>
                     @endif
                     @endcan
@@ -261,10 +226,8 @@
                     @can('view preventive-presence')
                     @if(auth()->user()->hasService(App\Models\Service::SERVICE_PREVENTIVE_PRESENCE))
                     <a href="{{ route('admin.preventive-presence.index') }}" data-tooltip="Preventive Presence" class="sidebar-nav-link flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-all duration-200 {{ request()->routeIs('admin.preventive-presence.*') ? 'active' : '' }}">
-                        <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/>
-                        </svg>
-                        <span x-show="!collapsed" class="truncate">Preventive Presence</span>
+                        <span class="material-symbols-outlined flex-shrink-0 text-xl leading-none" aria-hidden="true">person_check</span>
+                        <span x-show="!collapsed" class="truncate" title="Preventive Presence">Preventive Presence</span>
                     </a>
                     @endif
                     @endcan
@@ -273,10 +236,8 @@
                     @can('view building-works-declarations')
                     @if(auth()->user()->hasService(App\Models\Service::SERVICE_WORKS_NOTIFICATION))
                     <a href="{{ route('admin.building-works-declarations.index') }}" data-tooltip="{{ __('building-works-declarations.card_title') }}" class="sidebar-nav-link flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-all duration-200 {{ request()->routeIs('admin.building-works-declarations.*') ? 'active' : '' }}">
-                        <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.35 2.25h3.3c1.227 0 2.317.59 3 1.501l3.449 4.598c.343.457.674 1.155.674 1.949v7.452c0 1.138-.586 2.408-1.677 3.14A4.482 4.482 0 0016.5 15h-9a4.5 4.5 0 00-2.595.82C3.814 15.088 3.228 13.818 3.228 12.68V5.228c0-1.138.586-2.408 1.677-3.14z"/>
-                        </svg>
-                        <span x-show="!collapsed" class="truncate">{{ __('building-works-declarations.card_title') }}</span>
+                        <span class="material-symbols-outlined flex-shrink-0 text-xl leading-none" aria-hidden="true">construction</span>
+                        <span x-show="!collapsed" class="truncate" title="{{ __('building-works-declarations.card_title') }}">{{ __('building-works-declarations.card_title') }}</span>
                     </a>
                     @endif
                     @endcan
@@ -286,24 +247,18 @@
                     @if(auth()->user()->hasService(App\Models\Service::SERVICE_TRAINING))
                         @can('view training')
                         <a href="{{ route('admin.training.index') }}" data-tooltip="{{ __('services.training') }}" class="sidebar-nav-link flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-all duration-200 {{ request()->routeIs('admin.training.index', 'admin.training.show') ? 'active' : '' }}">
-                            <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.422A12.083 12.083 0 0118 12.5a12.18 12.18 0 01-6 1.5 12.18 12.18 0 01-6-1.5 12.083 12.083 0 01-.16-1.922L12 14zm0 0v6m-6-3l6 3 6-3"/>
-                            </svg>
-                            <span x-show="!collapsed" class="truncate">{{ __('services.training') }}</span>
+                            <span class="material-symbols-outlined flex-shrink-0 text-xl leading-none" aria-hidden="true">school</span>
+                            <span x-show="!collapsed" class="truncate" title="{{ __('services.training') }}">{{ __('services.training') }}</span>
                         </a>
                         @endcan
                         @can(\App\Models\TrainingPlannedSession::PERM_VIEW)
                         <a href="{{ route('admin.training.planned.index') }}" data-tooltip="{{ __('training.planned_title') }}" class="sidebar-nav-link flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-all duration-200 {{ request()->routeIs('admin.training.planned.*') ? 'active' : '' }}">
-                            <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
-                            </svg>
-                            <span x-show="!collapsed" class="truncate">{{ __('training.planned_title') }}</span>
+                            <span class="material-symbols-outlined flex-shrink-0 text-xl leading-none" aria-hidden="true">schedule</span>
+                            <span x-show="!collapsed" class="truncate" title="{{ __('training.planned_title') }}">{{ __('training.planned_title') }}</span>
                         </a>
                         <a href="{{ route('admin.training.targeted.index') }}" data-tooltip="{{ __('training.targeted_planned_title') }}" class="sidebar-nav-link flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-all duration-200 {{ request()->routeIs('admin.training.targeted.*') ? 'active' : '' }}">
-                            <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a2 2 0 01-2.828 0l-4.243-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
-                            </svg>
-                            <span x-show="!collapsed" class="truncate">{{ __('training.targeted_planned_title') }}</span>
+                            <span class="material-symbols-outlined flex-shrink-0 text-xl leading-none" aria-hidden="true">target</span>
+                            <span x-show="!collapsed" class="truncate" title="{{ __('training.targeted_planned_title') }}">{{ __('training.targeted_planned_title') }}</span>
                         </a>
                         @endcan
                     @endif
@@ -314,10 +269,8 @@
                     <div x-data="{ refOpen: {{ request()->routeIs('admin.governorates.*', 'admin.delegations.*', 'admin.building-types.*', 'admin.building-activities.*', 'admin.document-types.*') ? 'true' : 'false' }} }" class="space-y-0.5">
                         <button @click="refOpen = !refOpen; if(collapsed) collapsed = false" data-tooltip="{{ __('admin.ref_data') }}" class="sidebar-nav-link flex items-center justify-between w-full gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-all duration-200 {{ request()->routeIs('admin.governorates.*', 'admin.delegations.*', 'admin.building-types.*', 'admin.building-activities.*', 'admin.document-types.*') ? 'active' : '' }}">
                             <div class="flex items-center gap-3 min-w-0">
-                                <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"/>
-                                </svg>
-                                <span x-show="!collapsed" class="truncate">{{ __('admin.ref_data') }}</span>
+                                <span class="material-symbols-outlined flex-shrink-0 text-xl leading-none" aria-hidden="true">folder</span>
+                                <span x-show="!collapsed" class="truncate" title="{{ __('admin.ref_data') }}">{{ __('admin.ref_data') }}</span>
                             </div>
                             <svg x-show="!collapsed" class="w-4 h-4 flex-shrink-0 text-outline transition-transform duration-200" :class="{ 'rotate-180': refOpen }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
@@ -325,24 +278,24 @@
                         </button>
                         <div x-show="refOpen || collapsed" class="space-y-0.5 {{ app()->getLocale() === 'ar' ? 'pr-4' : 'pl-4' }}">
                             <a href="{{ route('admin.governorates.index') }}" data-tooltip="{{ __('admin.governorates') }}" class="sidebar-nav-link flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg transition-all duration-200 {{ request()->routeIs('admin.governorates.*') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                                <span x-show="!collapsed" class="truncate">{{ __('admin.governorates') }}</span>
+                                <span class="material-symbols-outlined flex-shrink-0 text-lg leading-none" aria-hidden="true">location_on</span>
+                                <span x-show="!collapsed" class="truncate" title="{{ __('admin.governorates') }}">{{ __('admin.governorates') }}</span>
                             </a>
                             <a href="{{ route('admin.delegations.index') }}" data-tooltip="{{ __('admin.delegations') }}" class="sidebar-nav-link flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg transition-all duration-200 {{ request()->routeIs('admin.delegations.*') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
-                                <span x-show="!collapsed" class="truncate">{{ __('admin.delegations') }}</span>
+                                <span class="material-symbols-outlined flex-shrink-0 text-lg leading-none" aria-hidden="true">location_city</span>
+                                <span x-show="!collapsed" class="truncate" title="{{ __('admin.delegations') }}">{{ __('admin.delegations') }}</span>
                             </a>
                             <a href="{{ route('admin.building-types.index') }}" data-tooltip="{{ __('admin.building_types') }}" class="sidebar-nav-link flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg transition-all duration-200 {{ request()->routeIs('admin.building-types.*') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
-                                <span x-show="!collapsed" class="truncate">{{ __('admin.building_types') }}</span>
+                                <span class="material-symbols-outlined flex-shrink-0 text-lg leading-none" aria-hidden="true">apartment</span>
+                                <span x-show="!collapsed" class="truncate" title="{{ __('admin.building_types') }}">{{ __('admin.building_types') }}</span>
                             </a>
                             <a href="{{ route('admin.building-activities.index') }}" data-tooltip="{{ __('admin.building_activities') }}" class="sidebar-nav-link flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg transition-all duration-200 {{ request()->routeIs('admin.building-activities.*') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
-                                <span x-show="!collapsed" class="truncate">{{ __('admin.building_activities') }}</span>
+                                <span class="material-symbols-outlined flex-shrink-0 text-lg leading-none" aria-hidden="true">work</span>
+                                <span x-show="!collapsed" class="truncate" title="{{ __('admin.building_activities') }}">{{ __('admin.building_activities') }}</span>
                             </a>
                             <a href="{{ route('admin.document-types.index') }}" data-tooltip="{{ __('admin.document_types') }}" class="sidebar-nav-link flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg transition-all duration-200 {{ request()->routeIs('admin.document-types.*') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-                                <span x-show="!collapsed" class="truncate">{{ __('admin.document_types') }}</span>
+                                <span class="material-symbols-outlined flex-shrink-0 text-lg leading-none" aria-hidden="true">description</span>
+                                <span x-show="!collapsed" class="truncate" title="{{ __('admin.document_types') }}">{{ __('admin.document_types') }}</span>
                             </a>
                         </div>
                     </div>
@@ -354,10 +307,8 @@
                     </div>
 
                     <a href="{{ route('admin.activity-logs.index') }}" data-tooltip="{{ __('admin.logs') }}" class="sidebar-nav-link flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-all duration-200 {{ request()->routeIs('admin.activity-logs.*') ? 'active' : '' }}">
-                        <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
-                        </svg>
-                        <span x-show="!collapsed" class="truncate">{{ __('admin.logs') }}</span>
+                        <span class="material-symbols-outlined flex-shrink-0 text-xl leading-none" aria-hidden="true">history</span>
+                        <span x-show="!collapsed" class="truncate" title="{{ __('admin.logs') }}">{{ __('admin.logs') }}</span>
                     </a>
                     @endcan
 
@@ -368,19 +319,15 @@
 
                     @can('manage notifications')
                     <a href="{{ route('admin.notification-center.index') }}" data-tooltip="{{ __('nav.notifications_center') }}" class="sidebar-nav-link flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-all duration-200 {{ request()->routeIs('admin.notification-center.*') ? 'active' : '' }}">
-                        <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
-                        </svg>
-                        <span x-show="!collapsed" class="truncate">{{ __('nav.notifications_center') }}</span>
+                        <span class="material-symbols-outlined flex-shrink-0 text-xl leading-none" aria-hidden="true">notifications</span>
+                        <span x-show="!collapsed" class="truncate" title="{{ __('nav.notifications_center') }}">{{ __('nav.notifications_center') }}</span>
                     </a>
                     @endcan
 
                     @can('edit settings')
                     <a href="{{ route('admin.notification-templates.index') }}" data-tooltip="{{ __('nav.notification_templates') }}" class="sidebar-nav-link flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-all duration-200 {{ request()->routeIs('admin.notification-templates.*') ? 'active' : '' }}">
-                        <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
-                        </svg>
-                        <span x-show="!collapsed" class="truncate">{{ __('nav.notification_templates') }}</span>
+                        <span class="material-symbols-outlined flex-shrink-0 text-xl leading-none" aria-hidden="true">email</span>
+                        <span x-show="!collapsed" class="truncate" title="{{ __('nav.notification_templates') }}">{{ __('nav.notification_templates') }}</span>
                     </a>
                     @endcan
                     @endcanany
@@ -392,24 +339,22 @@
 
                     @can('edit theme-settings')
                     <a href="{{ route('admin.theme-settings.index') }}" data-tooltip="{{ __('admin.theme_settings') }}" class="sidebar-nav-link flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-all duration-200 {{ request()->routeIs('admin.theme-settings.*') ? 'active' : '' }}">
-                        <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"/>
-                        </svg>
-                        <span x-show="!collapsed" class="truncate">{{ __('admin.theme_settings') }}</span>
+                        <span class="material-symbols-outlined flex-shrink-0 text-xl leading-none" aria-hidden="true">palette</span>
+                        <span x-show="!collapsed" class="truncate" title="{{ __('admin.theme_settings') }}">{{ __('admin.theme_settings') }}</span>
                     </a>
                     @endcan
 
                     @can('edit settings')
                     <a href="{{ route('admin.settings.index') }}" data-tooltip="{{ __('admin.settings') }}" class="sidebar-nav-link flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-all duration-200 {{ request()->routeIs('admin.settings.*') ? 'active' : '' }}">
-                        <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                        <span x-show="!collapsed" class="truncate">{{ __('admin.settings') }}</span>
+                        <span class="material-symbols-outlined flex-shrink-0 text-xl leading-none" aria-hidden="true">settings</span>
+                        <span x-show="!collapsed" class="truncate" title="{{ __('admin.settings') }}">{{ __('admin.settings') }}</span>
                     </a>
                     @endcan
 
                     @can('manage translations')
                     <a href="{{ route('admin.translations.index') }}" data-tooltip="{{ __('admin.translations') }}" class="sidebar-nav-link flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-all duration-200 {{ request()->routeIs('admin.translations.*') ? 'active' : '' }}">
-                        <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7m-2.184-2.25a17.95 17.95 0 00-4.566-7.5M6.412 9A17.97 17.97 0 003 15.75M12 21a9 9 0 100-18 9 9 0 000 18z"/></svg>
-                        <span x-show="!collapsed" class="truncate">{{ __('admin.translations') }}</span>
+                        <span class="material-symbols-outlined flex-shrink-0 text-xl leading-none" aria-hidden="true">translate</span>
+                        <span x-show="!collapsed" class="truncate" title="{{ __('admin.translations') }}">{{ __('admin.translations') }}</span>
                     </a>
                     @endcan
                     @endcanany
