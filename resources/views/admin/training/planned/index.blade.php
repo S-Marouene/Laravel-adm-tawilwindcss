@@ -76,11 +76,14 @@
             <input type="text" name="notes" maxlength="1000" class="block w-full px-3 py-2 text-sm bg-surface-container-lowest dark:bg-gray-900/50 border border-surface-dim dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-gov-500/30 dark:text-gray-100">
         </div>
 
+        {{-- Waiting list: centralized formations are not territory-filtered,
+             so every waiting person for the selected type is proposed. --}}
         @include('admin.training.partials._waitlist_create', [
             'waitlist'            => $waitlist,
             'waitlistPeopleCount' => $waitlistPeopleCount,
             'defaultType'         => $defaultType,
             'boxId'               => 'create-waitlist-box',
+            'alwaysShow'          => true,
         ])
 
         <div class="md:col-span-6">

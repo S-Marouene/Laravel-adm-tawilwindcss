@@ -3,10 +3,11 @@
     $countId         = $boxId . '-count';
     $emptyId         = $boxId . '-empty';
     $requireTerritory = $requireTerritory ?? false;
+    $alwaysShow      = $alwaysShow ?? false;
     $awaitId         = $boxId . '-await-ciblage';
 @endphp
 
-@if ($waitlist->isNotEmpty())
+@if ($alwaysShow || $waitlist->isNotEmpty())
     {{-- Targeted sessions only reveal the waiting list once a ciblage exists. --}}
     @if ($requireTerritory)
         <p id="{{ $awaitId }}" class="md:col-span-6 rounded-xl border border-dashed border-amber-300 bg-amber-50/50 p-4 text-xs font-semibold text-amber-900 dark:border-amber-800/60 dark:bg-amber-900/10 dark:text-amber-200">
@@ -14,7 +15,7 @@
         </p>
     @endif
 
-    <div id="{{ $boxId }}" data-require-territory="{{ $requireTerritory ? '1' : '0' }}" class="md:col-span-6 rounded-xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-900/50 dark:bg-amber-900/10 @if ($requireTerritory) hidden @endif">
+    <div id="{{ $boxId }}" data-require-territory="{{ $requireTerritory ? '1' : '0' }}" class="md:col-span-6 rounded-xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-900/50 dark:bg-amber-900/10">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
             <p class="text-xs font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300 flex items-center gap-2">
                 <span class="material-symbols-outlined text-base" aria-hidden="true">hourglass_top</span>
@@ -57,16 +58,17 @@
                                     <span class="text-xs font-bold text-on-surface dark:text-gray-100">{{ $tr->company_name ?: $tr->nom_prenom }}</span>
                                     <span class="text-[11px] text-secondary">{{ $tr->reference ?? '—' }}</span>
                                 </div>
-                                <div class="text-[11px] text-secondary mb-1">
-                                    {{ __('admin.governorate') }}: <span class="font-semibold text-on-surface dark:text-gray-200">{{ $trGov }}</span>
-                                    <span class="text-outline">·</span>
-                                    {{ __('training.delegation') }}: <span class="font-semibold text-on-surface dark:text-gray-200">{{ $trDel }}</span>
-                                </div>
-                                @if (filled($tr->notes))
-                                    <div class="text-[11px] text-amber-900 dark:text-amber-200 mb-1" dir="auto">
-                                        {{ __('training.notes') }}: {{ $tr->notes }}
+                                <div class="text-[11px] text-secondary mb-1 space-y-0.5">
+                                    <div>
+                                        {{ __('admin.governorate') }}: <span class="font-semibold text-on-surface dark:text-gray-200">{{ $trGov }}</span>
                                     </div>
-                                @endif
+                                    <div>
+                                        {{ __('training.delegation') }}: <span class="font-semibold text-on-surface dark:text-gray-200">{{ $trDel }}</span>
+                                    </div>
+                                    <div class="text-amber-900 dark:text-amber-200" dir="auto">
+                                        {{ __('training.planned_waitlist_observation') }}: <span class="font-semibold">{{ filled($tr->notes) ? $tr->notes : '—' }}</span>
+                                    </div>
+                                </div>
                                 <p class="text-[11px] text-secondary mb-2">{{ __('training.planned_waitlist_company_hint') }}</p>
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                     @foreach ($participants as $participant)
@@ -75,10 +77,15 @@
                                             <span class="min-w-0">
                                                 <span class="block text-xs font-bold text-on-surface dark:text-gray-100">{{ $participant->nom_prenom }}</span>
                                                 <span class="block text-[11px] text-secondary">{{ $participant->cin }}@if($participant->phone) · {{ $participant->phone }}@endif</span>
-                                                <span class="block text-[11px] text-secondary">{{ $trGov }} · {{ $trDel }}</span>
-                                                @if (filled($tr->notes))
-                                                    <span class="block text-[11px] text-amber-900 dark:text-amber-200 mt-0.5" dir="auto">{{ $tr->notes }}</span>
-                                                @endif
+                                                <span class="block text-[11px] text-secondary">
+                                                    {{ __('admin.governorate') }}: <span class="font-semibold text-on-surface dark:text-gray-200">{{ $trGov }}</span>
+                                                </span>
+                                                <span class="block text-[11px] text-secondary">
+                                                    {{ __('training.delegation') }}: <span class="font-semibold text-on-surface dark:text-gray-200">{{ $trDel }}</span>
+                                                </span>
+                                                <span class="block text-[11px] text-amber-900 dark:text-amber-200 mt-0.5" dir="auto">
+                                                    {{ __('training.planned_waitlist_observation') }}: <span class="font-semibold">{{ filled($tr->notes) ? $tr->notes : '—' }}</span>
+                                                </span>
                                             </span>
                                         </label>
                                     @endforeach
@@ -96,12 +103,13 @@
                                     <span class="block text-[11px] text-secondary">{{ $tr->reference ?? '—' }} · {{ $tr->cin }}</span>
                                     <span class="block text-[11px] text-secondary">
                                         {{ __('admin.governorate') }}: <span class="font-semibold text-on-surface dark:text-gray-200">{{ $trGov }}</span>
-                                        <span class="text-outline">·</span>
+                                    </span>
+                                    <span class="block text-[11px] text-secondary">
                                         {{ __('training.delegation') }}: <span class="font-semibold text-on-surface dark:text-gray-200">{{ $trDel }}</span>
                                     </span>
-                                    @if (filled($tr->notes))
-                                        <span class="block text-[11px] text-amber-900 dark:text-amber-200 mt-0.5" dir="auto">{{ $tr->notes }}</span>
-                                    @endif
+                                    <span class="block text-[11px] text-amber-900 dark:text-amber-200 mt-0.5" dir="auto">
+                                        {{ __('training.planned_waitlist_observation') }}: <span class="font-semibold">{{ filled($tr->notes) ? $tr->notes : '—' }}</span>
+                                    </span>
                                 </span>
                             </label>
                         @endif
@@ -110,6 +118,6 @@
             </div>
         @endforeach
 
-        <p id="{{ $emptyId }}" class="hidden text-xs text-secondary">{{ __('training.planned_waitlist_none') }}</p>
+        <p id="{{ $emptyId }}" class="text-xs text-secondary @if ($waitlist->isNotEmpty()) hidden @endif">{{ __('training.planned_waitlist_none') }}</p>
     </div>
 @endif

@@ -481,6 +481,40 @@ test('the create form shows the wait-list count with every request pre-checked',
         ->assertSee('checked', false);
 });
 
+test('the centralized create form shows the waiting person with governorate, delegation and observation', function () {
+    $centrale = trainingStaff('centrale', $this->trainingService);
+    [$governorate, $delegation] = citizenTerritory();
+
+    TrainingRequest::create([
+        'user_id'        => $centrale->id,
+        'status'         => TrainingRequest::STATUS_COMPLETED,
+        'training_type'  => 'prevention_level1',
+        'governorate_id' => $governorate->id,
+        'delegation_id'  => $delegation->id,
+        'nom_prenom'     => 'Wait Detail',
+        'cin'            => '45454545',
+        'notes'          => 'Disponible le soir',
+    ]);
+
+    $this->actingAs($centrale)->get(route('admin.training.planned.index'))
+        ->assertOk()
+        ->assertSee('Wait Detail')
+        ->assertSee(__('admin.governorate'))
+        ->assertSee(__('training.delegation'))
+        ->assertSee(__('training.planned_waitlist_observation'))
+        ->assertSee('Disponible le soir');
+});
+
+test('the centralized create form always shows the waiting-list panel even when empty', function () {
+    $centrale = trainingStaff('centrale', $this->trainingService);
+
+    $this->actingAs($centrale)->get(route('admin.training.planned.index'))
+        ->assertOk()
+        ->assertSee(__('training.planned_waitlist_create_title'))
+        ->assertSee(__('training.planned_waitlist_none'))
+        ->assertSee('id="create-waitlist-box"', false);
+});
+
 test('the create form counts and lists every person of a company wait-list request', function () {
     $centrale = trainingStaff('centrale', $this->trainingService);
 
@@ -551,6 +585,17 @@ test('creating a targeted planned session can attach checked waiting-list person
 
     $session = TrainingPlannedSession::firstOrFail();
     expect($request->fresh()->planned_session_id)->toBe($session->id);
+});
+
+test('the targeted create form always shows the waiting-list panel even when empty', function () {
+    $centrale = trainingStaff('centrale', $this->trainingService);
+
+    $this->actingAs($centrale)->get(route('admin.training.targeted.index'))
+        ->assertOk()
+        ->assertSee(__('training.planned_waitlist_create_title'))
+        ->assertSee(__('training.planned_waitlist_none'))
+        ->assertSee('data-require-territory="0"', false)
+        ->assertSee('id="targeted-create-waitlist-box"', false);
 });
 
 test('a targeted session rejects waiting persons outside its territorial ciblage', function () {

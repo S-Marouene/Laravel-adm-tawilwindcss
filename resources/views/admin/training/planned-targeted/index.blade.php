@@ -80,14 +80,17 @@
             <template id="planned-target-tpl">@include('admin.training.planned-targeted._target_row', ['index'=>'__IDX__','governorates'=>$governorates,'govId'=>'','delId'=>''])</template>
         </div>
 
-        {{-- The waiting list is only shown after the ciblage is defined. --}}
+        {{-- The waiting list is shown under the ciblage. When someone is
+             waiting, the people appear once a cible is selected; when nobody
+             is waiting, the empty panel stays visible. --}}
         @include('admin.training.partials._waitlist_create', [
             'waitlist'            => $waitlist,
             'waitlistPeopleCount' => $waitlistPeopleCount,
             'defaultType'         => $defaultType,
             'boxId'               => 'targeted-create-waitlist-box',
+            'alwaysShow'          => true,
             'territoryHint'       => true,
-            'requireTerritory'    => true,
+            'requireTerritory'    => $waitlist->isNotEmpty(),
         ])
         <div class="md:col-span-6"><button type="submit" class="admin-add-button px-4 py-2 text-sm">{{ __('action.add') }}</button></div>
     </form>

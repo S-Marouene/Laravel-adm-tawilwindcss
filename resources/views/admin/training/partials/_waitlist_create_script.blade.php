@@ -77,8 +77,9 @@
             });
         });
 
-        // Hide the whole panel (and every checkbox) until a ciblage is chosen.
-        box.classList.toggle('hidden', !ready);
+        // Keep the panel visible: until a ciblage is chosen no person matches,
+        // so it simply shows 0 and its empty message.
+        box.classList.remove('hidden');
         if (awaitEl) awaitEl.classList.toggle('hidden', ready);
 
         if (count) count.textContent = people;
