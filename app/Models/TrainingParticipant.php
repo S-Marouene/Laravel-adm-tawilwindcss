@@ -10,11 +10,16 @@ class TrainingParticipant extends Model
     protected $fillable = [
         'training_request_id',
         'planned_session_id',
+        'session_confirmed_at',
         'nom_prenom',
         'cin',
         'phone',
         'training_kind',
         'priority',
+    ];
+
+    protected $casts = [
+        'session_confirmed_at' => 'datetime',
     ];
 
     // -----------------------------------------------------------------------
@@ -38,6 +43,12 @@ class TrainingParticipant extends Model
     public function isRecycling(): bool
     {
         return $this->training_kind === TrainingRequest::KIND_RECYCLING;
+    }
+
+    /** A paid person promoted to the official roster of a planned formation. */
+    public function isSessionConfirmed(): bool
+    {
+        return $this->session_confirmed_at !== null;
     }
 
     /**

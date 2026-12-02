@@ -47,7 +47,9 @@
 
     $stepDates = [];
     $stepDates[1] = $tr->created_at;
-    $stepDates[2] = $advancedEvent?->created_at;
+    $stepDates[2] = $tr->events
+        ->last(fn ($e) => in_array($e->type, ['advanced_to_consultation', 'correction_requested', 'approved']))
+        ?->created_at;
     $stepDates[3] = $approvedEvent?->created_at;
     $stepDates[4] = $paidEvent?->created_at;
     $stepDates[5] = $scheduledEvent?->created_at;
@@ -152,6 +154,8 @@
             => ['bg-orange-500 text-white', 'payments', __('training.chip_payment'), 'bg-orange-100 text-orange-800'],
         in_array($type, ['payment_method_selected', 'payment_proof_uploaded', 'payment_proof_removed'])
             => ['bg-orange-400 text-white', 'account_balance', __('training.chip_payment'), 'bg-orange-100 text-orange-800'],
+        $type === 'payment_proof_rejected'
+            => ['bg-red-600 text-white', 'cancel', __('training.chip_payment'), 'bg-red-100 text-red-800'],
         $type === 'scheduled'
             => ['bg-indigo-600 text-white', 'calendar_today', __('training.chip_schedule'), 'bg-indigo-100 text-indigo-800'],
         $type === 'started'
@@ -175,6 +179,14 @@
     $canCancel        = in_array($status, ['completed', 'under_consultation', 'needs_correction', 'payment_pending', 'payment_confirmed', 'scheduled']);
     $canRecordPayment = in_array($status, ['payment_pending', 'payment_confirmed', 'scheduled']);
     $canSchedule      = $status === 'payment_confirmed';
+    $planningIndexRoute = $tr->plannedSession
+        ? route(
+            $tr->isCentralized() ? 'admin.training.planned.show' : 'admin.training.targeted.show',
+            $tr->plannedSession
+        )
+        : ($tr->isCentralized()
+            ? route('admin.training.planned.index')
+            : route('admin.training.targeted.index'));
     $canStart         = $status === 'scheduled';
     $canAttendance    = $status === 'in_progress';
     $canResult        = $status === 'in_progress';
@@ -440,6 +452,17 @@
                     @php
                         $estFee     = $tr->fee_amount ?? $tr->computedFee();
                         $adminProof = $tr->latestPaymentProof();
+                        $proofHistory = $tr->documents
+                            ->where('document_key', \App\Models\TrainingRequest::DOC_PAYMENT_PROOF)
+                            ->sortByDesc('created_at')
+                            ->values();
+                        $rejectionEvents = $tr->events
+                            ->filter(fn ($e) => $e->type === 'payment_proof_rejected')
+                            ->values();
+                        $uploadEvents = $tr->events
+                            ->filter(fn ($e) => $e->type === 'payment_proof_uploaded')
+                            ->values();
+                        $lastUploadReference = $uploadEvents->last()?->data['reference'] ?? null;
                     @endphp
 
                     @if ($tr->payment_method)
@@ -522,41 +545,175 @@
                         </div>
                     </div>
                     @elseif ($adminProof)
-                    {{-- Bank transfer: verify the uploaded proof and confirm the transfer --}}
+                    {{-- Bank transfer: verify the uploaded proof, then confirm or reject it --}}
                     <div class="rounded-lg border border-emerald-200 bg-emerald-50/60 p-4 dark:border-emerald-800/40 dark:bg-emerald-900/10">
                         <p class="text-[11px] text-emerald-900 dark:text-emerald-300 leading-snug">{{ __('training.admin_confirm_transfer_hint') }}</p>
-                        <form method="POST" action="{{ route('admin.training.payment', $tr) }}" class="mt-3">
+                        <form method="POST" action="{{ route('admin.training.payment', $tr) }}" class="mt-3 space-y-3">
                             @csrf
                             <input type="hidden" name="payment_method" value="{{ \App\Models\TrainingRequest::PAYMENT_METHOD_BANK_TRANSFER }}">
-                            <button type="submit" class="w-full inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold py-2.5 px-5 rounded transition-colors shadow-sm">
-                                <span class="material-symbols-outlined text-base" aria-hidden="true">verified</span>
-                                {{ __('training.admin_confirm_payment_btn') }}
-                            </button>
+                            <div>
+                                <label class="mb-1 block text-[10px] uppercase tracking-wider font-bold text-secondary">{{ __('training.admin_payment_note_label') }}</label>
+                                <x-admin.bilingual-note name="review_note" :rows="2" placeholder-key="training.admin_payment_note_placeholder" />
+                                <p class="mt-1 text-[10px] text-secondary leading-snug">{{ __('training.admin_payment_note_hint') }}</p>
+                            </div>
+                            <div class="flex flex-col sm:flex-row gap-2">
+                                <button type="submit" class="flex-1 inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold py-2.5 px-5 rounded transition-colors shadow-sm">
+                                    <span class="material-symbols-outlined text-base" aria-hidden="true">verified</span>
+                                    {{ __('training.admin_confirm_payment_btn') }}
+                                </button>
+                                <button type="submit" formaction="{{ route('admin.training.payment.reject', $tr) }}"
+                                        class="flex-1 inline-flex items-center justify-center gap-2 bg-red-600 hover:bg-red-700 text-white text-xs font-bold py-2.5 px-5 rounded transition-colors shadow-sm"
+                                        onclick="return confirm({{ \Illuminate\Support\Js::from(__('training.payment_proof_reject_confirm')) }})">
+                                    <span class="material-symbols-outlined text-base" aria-hidden="true">cancel</span>
+                                    {{ __('training.admin_payment_reject_btn') }}
+                                </button>
+                            </div>
                         </form>
                     </div>
                     @else
-                    {{-- Office payment: fee amount + receipt number only --}}
+                    {{-- Office payment: receipt number only (fee amount is computed) --}}
                     <form method="POST" action="{{ route('admin.training.payment', $tr) }}" class="space-y-3">
                         @csrf
                         <input type="hidden" name="payment_method" value="{{ \App\Models\TrainingRequest::PAYMENT_METHOD_OFFICE }}">
                         <p class="text-[11px] text-secondary leading-snug">{{ __('training.admin_office_payment_hint') }}</p>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <div>
-                                <label class="mb-1 block text-[10px] uppercase tracking-wider font-bold text-secondary">{{ __('training.fee_amount') }} <span class="text-red-500">*</span></label>
-                                <input type="number" name="fee_amount" step="0.001" min="0" value="{{ old('fee_amount', $tr->fee_amount ?? $tr->computedFee()) }}"
-                                       class="w-full text-sm" required>
-                            </div>
-                            <div>
-                                <label class="mb-1 block text-[10px] uppercase tracking-wider font-bold text-secondary">{{ __('training.receipt_number') }} <span class="text-red-500">*</span></label>
-                                <input type="text" name="receipt_number" value="{{ old('receipt_number', $tr->receipt_number) }}"
-                                       class="w-full text-sm" required>
-                            </div>
+                        <div>
+                            <label class="mb-1 block text-[10px] uppercase tracking-wider font-bold text-secondary">{{ __('training.receipt_number') }} <span class="text-red-500">*</span></label>
+                            <input type="text" name="receipt_number" value="{{ old('receipt_number', $tr->receipt_number) }}"
+                                   class="w-full text-sm" required>
                         </div>
                         <button type="submit" class="w-full inline-flex items-center justify-center gap-2 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold py-2.5 px-5 rounded transition-colors shadow-sm">
                             <span class="material-symbols-outlined text-base" aria-hidden="true">save</span>
                             {{ __('training.admin_payment_btn') }}
                         </button>
                     </form>
+                    @endif
+
+                    {{-- Bank-transfer upload history (active + archived/rejected proofs) --}}
+                    @if ($proofHistory->isNotEmpty())
+                    <div class="mt-4 border-t border-orange-200/70 pt-4" x-data="{ open: false }">
+                        <button type="button" @click="open = !open"
+                                class="flex w-full items-center gap-2 text-start">
+                            <span class="material-symbols-outlined text-base text-secondary" aria-hidden="true">history</span>
+                            <span class="flex-1 text-[11px] font-extrabold uppercase tracking-wider text-secondary">
+                                {{ __('training.payment_proof_history_title') }}
+                            </span>
+                            <span class="rounded bg-surface-dim px-1.5 py-0.5 text-[10px] font-bold text-secondary" dir="ltr">{{ $proofHistory->count() }}</span>
+                            <svg class="h-4 w-4 shrink-0 text-secondary transition-transform" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                            </svg>
+                        </button>
+                        <div x-show="open" x-cloak class="mt-2 space-y-2">
+                            @foreach ($proofHistory as $proof)
+                                @php
+                                    $versionNumber = $proofHistory->count() - $loop->index;
+                                    $rejectionEvent = $rejectionEvents->last(function ($event) use ($proof) {
+                                        return collect($event->data['files'] ?? [])
+                                            ->contains(fn ($file) => (int) ($file['id'] ?? 0) === $proof->id);
+                                    });
+                                    $uploadEvent = $uploadEvents->last(function ($event) use ($proof) {
+                                        $data = $event->data ?? [];
+                                        if (! empty($data['document_id'])) {
+                                            return (int) $data['document_id'] === $proof->id;
+                                        }
+                                        return ($data['file'] ?? null) === $proof->original_name;
+                                    });
+                                    $isActiveProof = $proof->status !== 'archived';
+                                    $proofReference = $uploadEvent?->data['reference'] ?? null;
+                                    if (! $proofReference && $isActiveProof) {
+                                        $proofReference = $tr->payment_reference;
+                                    }
+                                    $isRejected = $rejectionEvent !== null;
+                                    $isVerified = $adminProof && $adminProof->id === $proof->id && $tr->isPaymentProofVerified();
+                                    [$proofStatusLabel, $proofStatusCls] = match (true) {
+                                        $isRejected  => [__('training.payment_proof_status_rejected'), 'bg-red-100 text-red-800'],
+                                        ! $isActiveProof => [__('training.payment_proof_status_archived'), 'bg-surface-dim text-secondary'],
+                                        $isVerified  => [__('training.payment_proof_verified'), 'bg-emerald-100 text-emerald-800'],
+                                        default      => [__('training.payment_proof_pending_review'), 'bg-amber-100 text-amber-800'],
+                                    };
+                                @endphp
+                                <div class="rounded border border-surface-dim bg-surface-container-low/50 p-2.5">
+                                    <div class="flex flex-wrap items-start gap-2">
+                                        <span class="material-symbols-outlined mt-px text-base {{ $isRejected ? 'text-red-600' : ($isActiveProof ? 'text-amber-600' : 'text-secondary') }}" aria-hidden="true">receipt_long</span>
+                                        <div class="min-w-0 flex-1">
+                                            <div class="flex flex-wrap items-center gap-1.5">
+                                                <p class="truncate text-[11px] font-bold text-on-surface" title="{{ $proof->original_name }}">{{ $proof->original_name }}</p>
+                                                <span class="rounded bg-primary/10 px-1.5 py-0.5 text-[9px] font-bold text-primary whitespace-nowrap">{{ __('training.payment_proof_version', ['n' => $versionNumber]) }}</span>
+                                                <span class="rounded px-1.5 py-0.5 text-[9px] font-bold whitespace-nowrap {{ $isActiveProof ? 'bg-emerald-100 text-emerald-800' : 'bg-surface-dim text-secondary' }}">
+                                                    {{ $isActiveProof ? __('training.payment_proof_current_version') : __('training.payment_proof_old_version') }}
+                                                </span>
+                                            </div>
+                                            <p class="mt-0.5 text-[10px] text-secondary">
+                                                {{ $proof->created_at?->format('d/m/Y H:i') }} · {{ $fmtSize($proof->size) }}
+                                            </p>
+                                            <p class="mt-1 text-[10px] text-secondary">
+                                                <span class="font-bold text-on-surface">{{ __('training.payment_proof_reference_label') }} :</span>
+                                                @if ($proofReference)
+                                                    <span class="font-mono" dir="ltr">{{ $proofReference }}</span>
+                                                @else
+                                                    {{ __('training.payment_proof_no_reference') }}
+                                                @endif
+                                            </p>
+                                            @if ($isRejected)
+                                                <p class="mt-1 text-[10px] font-bold text-red-800">
+                                                    {{ __('training.payment_proof_rejected_on', ['date' => $rejectionEvent->created_at?->format('d/m/Y H:i')]) }}
+                                                </p>
+                                                @if ($rejectionEvent->note)
+                                                    <p class="mt-1 whitespace-pre-line rounded bg-red-50 px-2 py-1 text-[10px] text-red-900 dark:bg-red-900/20 dark:text-red-300">
+                                                        <span class="font-bold">{{ __('training.admin_note_label') }} :</span> {{ $rejectionEvent->note }}
+                                                    </p>
+                                                @endif
+                                            @elseif (! $isActiveProof)
+                                                <p class="mt-1 text-[10px] italic text-secondary">{{ __('training.payment_proof_replaced') }}</p>
+                                            @endif
+                                        </div>
+                                        <span class="rounded px-1.5 py-0.5 text-[9px] font-bold whitespace-nowrap {{ $proofStatusCls }}">{{ $proofStatusLabel }}</span>
+                                    </div>
+                                    <div class="mt-1.5 flex flex-wrap items-center gap-3 ps-6">
+                                        <a href="{{ route('admin.training.documents.preview', $proof) }}" target="_blank"
+                                           class="inline-flex items-center gap-1 text-[10px] font-bold text-primary underline">
+                                            <span class="material-symbols-outlined text-[13px]" aria-hidden="true">visibility</span>
+                                            {{ __('training.payment_proof_view') }}
+                                        </a>
+                                        <a href="{{ route('admin.training.documents.download', $proof) }}"
+                                           class="inline-flex items-center gap-1 text-[10px] font-bold text-secondary underline">
+                                            <span class="material-symbols-outlined text-[13px]" aria-hidden="true">download</span>
+                                            {{ __('training.download') }}
+                                        </a>
+                                    </div>
+                                </div>
+                            @endforeach
+
+                            {{-- Collapsed-dropdown footer: current bank transfer reference & related info --}}
+                            <div class="mt-2 rounded border border-surface-dim bg-surface-container-low/40 p-2.5">
+                                <p class="mb-1.5 flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-secondary">
+                                    <span class="material-symbols-outlined text-[13px]" aria-hidden="true">receipt_long</span>
+                                    {{ __('training.payment_proof_history_summary') }}
+                                </p>
+                                <dl class="grid grid-cols-1 gap-x-4 gap-y-1 text-[10px] sm:grid-cols-2">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <dt class="font-bold text-secondary">{{ __('training.payment_proof_last_reference') }}</dt>
+                                        <dd class="font-mono font-semibold text-on-surface" dir="ltr">
+                                            {{ $tr->payment_reference ?: ($lastUploadReference ?: '—') }}
+                                        </dd>
+                                    </div>
+                                    <div class="flex items-center justify-between gap-2">
+                                        <dt class="font-bold text-secondary">{{ __('training.payment_method') }}</dt>
+                                        <dd class="text-end font-semibold text-on-surface">{{ $tr->paymentMethodLabel() ?? '—' }}</dd>
+                                    </div>
+                                    <div class="flex items-center justify-between gap-2">
+                                        <dt class="font-bold text-secondary">{{ __('training.fee_amount') }}</dt>
+                                        <dd class="font-mono font-semibold text-on-surface" dir="ltr">
+                                            {{ $tr->fee_amount !== null ? number_format($tr->fee_amount, 3) . ' ' . __('training.fee_tnd') : '—' }}
+                                        </dd>
+                                    </div>
+                                    <div class="flex items-center justify-between gap-2">
+                                        <dt class="font-bold text-secondary">{{ __('training.receipt_number') }}</dt>
+                                        <dd class="font-mono font-semibold text-on-surface">{{ $tr->receipt_number ?: '—' }}</dd>
+                                    </div>
+                                </dl>
+                            </div>
+                        </div>
+                    </div>
                     @endif
 
                     @if ($canSchedule)
@@ -567,33 +724,16 @@
                             </span>
                             <div>
                                 <p class="text-xs font-extrabold uppercase tracking-wider text-indigo-900 dark:text-indigo-300">{{ __('training.admin_schedule_btn') }}</p>
-                                <p class="text-[11px] text-secondary mt-0.5">{{ __('training.scheduled_banner') }}</p>
+                                <p class="text-[11px] text-secondary mt-0.5">{{ __('training.admin_planning_hint') }}</p>
                             </div>
                         </div>
-                        <form method="POST" action="{{ route('admin.training.schedule', $tr) }}" class="space-y-3">
-                            @csrf
-                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                                <div>
-                                    <label class="mb-1 block text-[10px] uppercase tracking-wider font-bold text-secondary">{{ __('training.training_start_date') }} <span class="text-red-500">*</span></label>
-                                    <input type="date" name="training_start_date" value="{{ old('training_start_date') }}" min="{{ now()->format('Y-m-d') }}"
-                                           class="w-full text-sm" required>
-                                </div>
-                                <div>
-                                    <label class="mb-1 block text-[10px] uppercase tracking-wider font-bold text-secondary">{{ __('training.training_start_time') }}</label>
-                                    <input type="time" name="training_start_time" value="{{ old('training_start_time') }}" class="w-full text-sm">
-                                </div>
-                                <div>
-                                    <label class="mb-1 block text-[10px] uppercase tracking-wider font-bold text-secondary">{{ __('training.training_duration_days') }} <span class="text-red-500">*</span></label>
-                                    <input type="number" name="training_duration_days" min="1" max="30"
-                                           value="{{ old('training_duration_days', \App\Models\TrainingRequest::durationWeeks($tr->training_type ?? '') * 5) }}"
-                                           class="w-full text-sm" required>
-                                </div>
-                            </div>
-                            <button type="submit" class="w-full inline-flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold py-2.5 px-5 rounded transition-colors shadow-sm">
-                                <span class="material-symbols-outlined text-base" aria-hidden="true">save</span>
-                                {{ __('training.admin_schedule_btn') }}
-                            </button>
-                        </form>
+                        <a href="{{ $planningIndexRoute }}"
+                           class="w-full inline-flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold py-2.5 px-5 rounded transition-colors shadow-sm">
+                            <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span>
+                            {{ $tr->plannedSession
+                                ? __('training.planned_manage_people')
+                                : ($tr->isCentralized() ? __('training.admin_go_to_centralized') : __('training.admin_go_to_targeted')) }}
+                        </a>
                     </div>
                     @endif
                 </div>
@@ -616,6 +756,13 @@
                             <p class="text-body-sm text-secondary mt-1">{{ __('training.scheduled_banner') }}</p>
                         </div>
                     </div>
+                    @if ($tr->plannedSession)
+                        <a href="{{ route($tr->isCentralized() ? 'admin.training.planned.show' : 'admin.training.targeted.show', $tr->plannedSession) }}"
+                           class="mb-3 inline-flex items-center gap-1.5 text-xs font-bold text-sky-700 underline dark:text-sky-300">
+                            <span class="material-symbols-outlined text-base" aria-hidden="true">groups</span>
+                            {{ __('training.planned_manage_people') }}
+                        </a>
+                    @endif
                     <form method="POST" action="{{ route('admin.training.start', $tr) }}" data-confirm data-confirm-style="success">
                         @csrf
                         <button type="submit" class="w-full flex items-center justify-center gap-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold py-3 px-6 rounded transition-colors shadow-sm">

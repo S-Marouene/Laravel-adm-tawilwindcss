@@ -105,6 +105,10 @@
         <th class="px-6 py-3 text-left text-xs uppercase text-secondary">{{ __('training.planned_targets') }}</th>
         <th class="px-6 py-3 text-left text-xs uppercase text-secondary">{{ __('training.planned_starts_at') }}</th>
         <th class="px-6 py-3 text-left text-xs uppercase text-secondary">{{ __('training.idx_status') }}</th>
+        <th class="px-6 py-3 text-left text-xs uppercase text-secondary">{{ __('training.planned_capacity') }}</th>
+        <th class="px-6 py-3 text-left text-xs uppercase text-secondary">{{ __('training.planned_submitted') }}</th>
+        <th class="px-6 py-3 text-left text-xs uppercase text-secondary">{{ __('training.planned_official') }}</th>
+        <th class="px-6 py-3 text-left text-xs uppercase text-secondary">{{ __('training.planned_paid') }}</th>
         <th class="px-6 py-3 text-right text-xs uppercase text-secondary">{{ __('admin.actions') }}</th>
     </tr></thead><tbody class="divide-y divide-gray-200 dark:divide-gray-700">
     @foreach($typeSessions as $s)
@@ -116,7 +120,12 @@
             </td>
             <td class="px-6 py-4 text-sm" dir="ltr">{{ $s->starts_at?->format('d/m/Y') }}</td>
             <td class="px-6 py-4 text-sm"><span class="admin-badge">{{ $s->statusLabel() }}</span></td>
+            <td class="px-6 py-4 text-sm font-semibold">{{ $s->capacity ?? '∞' }}</td>
+            <td class="px-6 py-4 text-sm"><span class="admin-badge">{{ $s->submittedCount() }}</span></td>
+            <td class="px-6 py-4 text-sm"><span class="inline-flex items-center rounded bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">{{ $s->officialCount() }}</span></td>
+            <td class="px-6 py-4 text-sm"><span class="inline-flex items-center rounded bg-sky-100 px-2 py-0.5 text-xs font-bold text-sky-800 dark:bg-sky-900/40 dark:text-sky-300">{{ $s->paidCount() }}</span></td>
             <td class="px-6 py-4 text-right text-sm">
+                <a href="{{ route('admin.training.targeted.show', $s) }}" class="admin-action-link mr-3">{{ __('training.planned_manage_people') }}</a>
                 @if($canEdit)<a href="{{ route('admin.training.targeted.edit', $s) }}" class="admin-action-link mr-3">{{ __('action.edit') }}</a>@endif
                 @if($canDelete)<form action="{{ route('admin.training.targeted.destroy', $s) }}" method="POST" class="inline" data-confirm data-confirm-style="danger">@csrf @method('DELETE')<button class="admin-danger-link">{{ __('action.delete') }}</button></form>@endif
             </td>

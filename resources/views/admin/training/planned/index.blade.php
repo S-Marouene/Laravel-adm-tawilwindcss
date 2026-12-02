@@ -129,8 +129,10 @@
                         <th class="px-6 py-3 text-left text-xs font-medium text-secondary dark:text-gray-400 uppercase">{{ __('training.planned_starts_at') }}</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-secondary dark:text-gray-400 uppercase">{{ __('training.planned_ends_at') }}</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-secondary dark:text-gray-400 uppercase">{{ __('training.idx_status') }}</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-secondary dark:text-gray-400 uppercase">{{ __('training.planned_active') }}</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-secondary dark:text-gray-400 uppercase">{{ __('training.planned_seats') }}</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-secondary dark:text-gray-400 uppercase">{{ __('training.planned_capacity') }}</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-secondary dark:text-gray-400 uppercase">{{ __('training.planned_submitted') }}</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-secondary dark:text-gray-400 uppercase">{{ __('training.planned_official') }}</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-secondary dark:text-gray-400 uppercase">{{ __('training.planned_paid') }}</th>
                         <th class="px-6 py-3 text-right text-xs font-medium text-secondary dark:text-gray-400 uppercase">{{ __('admin.actions') }}</th>
                     </tr></thead>
                     <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
@@ -139,18 +141,24 @@
                                 <td class="px-6 py-4 text-sm text-secondary dark:text-gray-300">{{ $s->placeName() }}</td>
                                 <td class="px-6 py-4 text-sm font-semibold text-on-surface dark:text-gray-100" dir="ltr">{{ $s->starts_at?->format('d/m/Y') }}</td>
                                 <td class="px-6 py-4 text-sm text-secondary dark:text-gray-300" dir="ltr">{{ $s->ends_at?->format('d/m/Y') ?? '—' }}</td>
-                                <td class="px-6 py-4 text-sm"><span class="admin-badge">{{ $s->statusLabel() }}</span></td>
                                 <td class="px-6 py-4 text-sm">
-                                    @if ($s->is_active)
-                                        <span class="inline-flex items-center px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-xs font-bold dark:bg-emerald-900/30 dark:text-emerald-300">{{ __('training.planned_active_badge') }}</span>
-                                    @else
-                                        <span class="inline-flex items-center px-2 py-0.5 rounded bg-gray-200 text-gray-700 text-xs font-bold dark:bg-gray-700 dark:text-gray-300">{{ __('training.planned_inactive_badge') }}</span>
+                                    <span class="admin-badge">{{ $s->statusLabel() }}</span>
+                                    @if (! $s->is_active)
+                                        <span class="ms-1 inline-flex items-center rounded bg-gray-200 px-2 py-0.5 text-[10px] font-bold text-gray-700 dark:bg-gray-700 dark:text-gray-300">{{ __('training.planned_inactive_badge') }}</span>
                                     @endif
                                 </td>
+                                <td class="px-6 py-4 text-sm font-semibold text-on-surface dark:text-gray-100">{{ $s->capacity ?? '∞' }}</td>
                                 <td class="px-6 py-4 text-sm">
-                                    <span class="admin-badge">{{ $s->seatsTaken() }}</span> / {{ $s->capacity ?? '∞' }}
+                                    <span class="admin-badge">{{ $s->submittedCount() }}</span>
+                                </td>
+                                <td class="px-6 py-4 text-sm">
+                                    <span class="inline-flex items-center rounded bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">{{ $s->officialCount() }}</span>
+                                </td>
+                                <td class="px-6 py-4 text-sm">
+                                    <span class="inline-flex items-center rounded bg-sky-100 px-2 py-0.5 text-xs font-bold text-sky-800 dark:bg-sky-900/40 dark:text-sky-300">{{ $s->paidCount() }}</span>
                                 </td>
                                 <td class="px-6 py-4 text-right text-sm font-medium">
+                                    <a href="{{ route('admin.training.planned.show', $s) }}" class="admin-action-link mr-3">{{ __('training.planned_manage_people') }}</a>
                                     @if($canEdit)
                                         <a href="{{ route('admin.training.planned.edit', $s) }}" class="admin-action-link mr-3">{{ __('action.edit') }}</a>
                                     @endif
@@ -165,31 +173,33 @@
                                 </td>
                             </tr>
                             @php
-                                $enrolled        = $s->enrolledParticipants();
-                                $sessionWaitlist = $s->waitlistedParticipants();
+                                $officialRows = $s->officialRoster();
+                                $pendingRows  = $s->pendingRoster();
                             @endphp
-                            @if ($enrolled->isNotEmpty() || $sessionWaitlist->isNotEmpty())
+                            @if ($officialRows->isNotEmpty() || $pendingRows->isNotEmpty())
                                 <tr class="bg-surface-container/30 dark:bg-gray-700/10">
-                                    <td colspan="7" class="px-6 py-3">
+                                    <td colspan="9" class="px-6 py-3">
                                         <div class="flex flex-wrap gap-x-6 gap-y-1.5">
-                                            @foreach ($enrolled as $row)
+                                            @foreach ($officialRows as $row)
                                                 @php $p = $row['participant']; @endphp
                                                 <span class="inline-flex items-center gap-1 text-xs">
                                                     <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                                                     <span class="font-semibold text-on-surface dark:text-gray-100">{{ $p->nom_prenom }}</span>
                                                     <span class="text-outline">·</span>
                                                     <span class="text-secondary">{{ $p->cin }}</span>
-                                                    @if ($row['request']->isCompany())<span class="text-outline">·</span><span class="text-secondary">{{ $row['request']->company_name }}</span>@endif
+                                                    <span class="rounded bg-emerald-100 px-1 py-0.5 text-[9px] font-bold text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">{{ __('training.planned_roster_paid') }}</span>
                                                 </span>
                                             @endforeach
-                                            @foreach ($sessionWaitlist as $row)
+                                            @foreach ($pendingRows as $row)
                                                 @php $p = $row['participant']; @endphp
                                                 <span class="inline-flex items-center gap-1 text-xs">
-                                                    <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                                                    <span class="w-1.5 h-1.5 rounded-full {{ $row['request']->isPaid() ? 'bg-sky-500' : 'bg-amber-500' }}"></span>
                                                     <span class="font-semibold text-on-surface dark:text-gray-100">{{ $p->nom_prenom }}</span>
                                                     <span class="text-outline">·</span>
                                                     <span class="text-secondary">{{ $p->cin }}</span>
-                                                    <span class="text-amber-700 dark:text-amber-400">({{ __('training.waitlist_badge') }})</span>
+                                                    <span class="text-[9px] font-bold {{ $row['request']->isPaid() ? 'text-sky-700 dark:text-sky-400' : 'text-amber-700 dark:text-amber-400' }}">
+                                                        ({{ $row['request']->isPaid() ? __('training.planned_roster_paid') : __('training.planned_roster_unpaid') }})
+                                                    </span>
                                                 </span>
                                             @endforeach
                                         </div>

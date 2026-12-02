@@ -43,7 +43,9 @@
 
     $stepDates = [];
     $stepDates[1] = $tr->created_at;
-    $stepDates[2] = $advancedEvent?->created_at;
+    $stepDates[2] = $tr->events
+        ->last(fn ($e) => in_array($e->type, ['advanced_to_consultation', 'correction_requested', 'approved']))
+        ?->created_at;
     $stepDates[3] = $approvedEvent?->created_at;
     $stepDates[4] = $paidEvent?->created_at;
     $stepDates[5] = $scheduledEvent?->created_at;
@@ -141,6 +143,8 @@
             => ['bg-orange-500 text-white', 'payments', __('training.chip_payment'), 'bg-orange-100 text-orange-800'],
         in_array($type, ['payment_method_selected', 'payment_proof_uploaded', 'payment_proof_removed'])
             => ['bg-orange-400 text-white', 'account_balance', __('training.chip_payment'), 'bg-orange-100 text-orange-800'],
+        $type === 'payment_proof_rejected'
+            => ['bg-red-600 text-white', 'cancel', __('training.chip_payment'), 'bg-red-100 text-red-800'],
         $type === 'scheduled'
             => ['bg-indigo-600 text-white', 'calendar_today', __('training.chip_schedule'), 'bg-indigo-100 text-indigo-800'],
         $type === 'started'
@@ -270,6 +274,7 @@
                     $bank          = \App\Models\TrainingRequest::bankDetails();
                     $proof         = $tr->latestPaymentProof();
                     $proofPending  = $proof !== null && ! $tr->isPaymentProofVerified();
+                    $lastRejection = $tr->events->last(fn ($e) => $e->type === 'payment_proof_rejected');
                     $methodCard    = 'relative flex flex-col rounded-lg border p-4 transition-colors';
                 @endphp
                 <section class="bg-surface-container-lowest border border-orange-200 dark:border-orange-800/40 rounded-lg shadow-sm overflow-hidden mb-6 no-print">
@@ -294,6 +299,23 @@
                                 <div>
                                     <p class="text-[11px] font-bold text-blue-800 uppercase tracking-wider mb-0.5">{{ __('training.payment_proof_waiting_title') }}</p>
                                     <p class="text-[11px] text-blue-900/90 leading-snug">{{ __('training.payment_proof_waiting_banner') }}</p>
+                                </div>
+                            </div>
+                        </div>
+                        @endif
+
+                        @if (! $proof && $lastRejection)
+                        <div class="mt-3 rounded-lg border border-red-200 bg-red-50/70 px-4 py-3 dark:border-red-800/40 dark:bg-red-900/10">
+                            <div class="flex items-start gap-3">
+                                <span class="material-symbols-outlined mt-px text-lg text-red-600" aria-hidden="true">cancel</span>
+                                <div class="min-w-0">
+                                    <p class="mb-0.5 text-[11px] font-bold uppercase tracking-wider text-red-800">{{ __('training.payment_proof_rejected_title') }}</p>
+                                    <p class="text-[11px] leading-snug text-red-900/90">{{ __('training.payment_proof_rejected_hint') }}</p>
+                                    @if ($lastRejection->note)
+                                        <p class="mt-1.5 whitespace-pre-line rounded bg-white/60 px-2 py-1 text-[11px] text-red-900 dark:bg-red-950/40 dark:text-red-200">
+                                            <span class="font-bold">{{ __('training.admin_note_label') }} :</span> {{ $lastRejection->note }}
+                                        </p>
+                                    @endif
                                 </div>
                             </div>
                         </div>

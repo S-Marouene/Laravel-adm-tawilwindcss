@@ -197,6 +197,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified', 'admin']
     Route::prefix('training/planned')->name('training.planned.')->group(function () {
         Route::get('/', [AdminTrainingPlannedSessionController::class, 'index'])->name('index');
         Route::post('/', [AdminTrainingPlannedSessionController::class, 'store'])->name('store');
+        Route::get('/{plannedSession}', [AdminTrainingPlannedSessionController::class, 'show'])->name('show');
+        Route::post('/{plannedSession}/confirm', [AdminTrainingPlannedSessionController::class, 'confirm'])->name('confirm');
         Route::get('/{plannedSession}/edit', [AdminTrainingPlannedSessionController::class, 'edit'])->name('edit');
         Route::put('/{plannedSession}', [AdminTrainingPlannedSessionController::class, 'update'])->name('update');
         Route::delete('/{plannedSession}', [AdminTrainingPlannedSessionController::class, 'destroy'])->name('destroy');
@@ -207,6 +209,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified', 'admin']
     Route::prefix('training/targeted')->name('training.targeted.')->group(function () {
         Route::get('/', [AdminTrainingTargetedPlannedSessionController::class, 'index'])->name('index');
         Route::post('/', [AdminTrainingTargetedPlannedSessionController::class, 'store'])->name('store');
+        Route::get('/{plannedSession}', [AdminTrainingTargetedPlannedSessionController::class, 'show'])->name('show');
+        Route::post('/{plannedSession}/confirm', [AdminTrainingTargetedPlannedSessionController::class, 'confirm'])->name('confirm');
         Route::get('/{plannedSession}/edit', [AdminTrainingTargetedPlannedSessionController::class, 'edit'])->name('edit');
         Route::put('/{plannedSession}', [AdminTrainingTargetedPlannedSessionController::class, 'update'])->name('update');
         Route::delete('/{plannedSession}', [AdminTrainingTargetedPlannedSessionController::class, 'destroy'])->name('destroy');
@@ -217,6 +221,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified', 'admin']
     Route::post('training/{trainingRequest}/approve', [AdminTrainingController::class, 'approve'])->name('training.approve');
     Route::post('training/{trainingRequest}/cancel', [AdminTrainingController::class, 'cancel'])->name('training.cancel');
     Route::post('training/{trainingRequest}/payment', [AdminTrainingController::class, 'recordPayment'])->name('training.payment');
+    Route::post('training/{trainingRequest}/payment/reject', [AdminTrainingController::class, 'rejectPayment'])->name('training.payment.reject');
     Route::post('training/{trainingRequest}/schedule', [AdminTrainingController::class, 'schedule'])->name('training.schedule');
     Route::post('training/{trainingRequest}/start', [AdminTrainingController::class, 'start'])->name('training.start');
     Route::post('training/{trainingRequest}/attendance', [AdminTrainingController::class, 'recordAttendance'])->name('training.attendance');

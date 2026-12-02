@@ -9,6 +9,7 @@ use App\Models\Service;
 use App\Models\TrainingPlannedSession;
 use App\Models\TrainingRequest;
 use App\Services\TrainingWaitlistService;
+use App\Services\TrainingSessionRosterService;
 use App\Support\AdminScope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -46,6 +47,58 @@ class TrainingTargetedPlannedSessionController extends Controller
             'waitlist'             => $waitlist,
             'waitlistPeopleCount'  => $waitlistPeopleCount,
         ]);
+    }
+
+    /** Formation detail: submitted / wait-list / official roster + trainers. */
+    public function show(TrainingPlannedSession $plannedSession, TrainingSessionRosterService $roster): View
+    {
+        $this->authorize(TrainingPlannedSession::PERM_VIEW);
+        AdminScope::authorizeService(Service::SERVICE_TRAINING);
+        abort_unless($this->isTargeted($plannedSession), 404);
+
+        $plannedSession->load([
+            'governorate',
+            'placeDelegation',
+            'targets.governorate',
+            'targets.delegation',
+        ]);
+
+        return view('admin.training.planned-targeted.show', [
+            'session'      => $plannedSession,
+            'submitted'    => $roster->pendingRows($plannedSession),
+            'official'     => $roster->officialRows($plannedSession),
+            'waiting'      => $roster->waitingRows($plannedSession),
+            'canEdit'      => auth()->user()->can(TrainingPlannedSession::PERM_EDIT),
+            'backRoute'    => route('admin.training.targeted.index'),
+            'confirmRoute' => route('admin.training.targeted.confirm', $plannedSession),
+            'isTargeted'   => true,
+        ]);
+    }
+
+    /** Promote selected paid persons to the official formation. */
+    public function confirm(
+        Request $request,
+        TrainingPlannedSession $plannedSession,
+        TrainingSessionRosterService $roster
+    ): RedirectResponse {
+        $this->authorize(TrainingPlannedSession::PERM_EDIT);
+        AdminScope::authorizeService(Service::SERVICE_TRAINING);
+        abort_unless($this->isTargeted($plannedSession), 404);
+
+        $validated = $this->validatedRoster($request);
+
+        $count = $roster->confirm(
+            $plannedSession,
+            $validated['assign_people'] ?? [],
+            $validated['trainers']
+        );
+
+        $message = $count > 0
+            ? __('training.planned_roster_confirmed', ['count' => $count])
+            : __('training.planned_trainers_saved');
+
+        return redirect()->route('admin.training.targeted.show', $plannedSession)
+            ->with('success', $message);
     }
 
     public function store(Request $request, TrainingWaitlistService $waitlistService): RedirectResponse
@@ -204,6 +257,22 @@ class TrainingTargetedPlannedSessionController extends Controller
             'status'              => ['nullable', 'in:planned,started,completed,cancelled'],
             'is_active'           => ['nullable', 'boolean'],
             'notes'               => ['nullable', 'string', 'max:1000'],
+        ]);
+    }
+
+    /** Selection + trainers submitted from the formation detail page. */
+    private function validatedRoster(Request $request): array
+    {
+        return $request->validate([
+            'assign_people'    => ['nullable', 'array'],
+            'assign_people.*'  => ['string', 'regex:/^(request|person):\d+$/'],
+            'trainers'         => ['required', 'array', 'min:1'],
+            'trainers.*.name'  => ['required', 'string', 'max:120'],
+            'trainers.*.phone' => ['required', 'string', 'max:40'],
+        ], [], [
+            'assign_people'   => __('training.planned_roster_people'),
+            'trainers.*.name' => __('training.planned_roster_trainer_name'),
+            'trainers.*.phone'=> __('training.planned_roster_trainer_phone'),
         ]);
     }
 }

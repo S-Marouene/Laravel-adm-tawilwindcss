@@ -138,3 +138,43 @@ test('the admin can pass a completed request straight to payment', function () {
     expect($fresh->status)->toBe(TrainingRequest::STATUS_PAYMENT_PENDING)
         ->and($fresh->events()->where('type', 'approved')->exists())->toBeTrue();
 });
+
+test('the admin can reject a bank transfer proof with a bilingual note', function () {
+    Storage::fake('local');
+
+    $this->actingAs($this->citizen)
+        ->post(route('training.payment.proof', $this->trainingRequest), [
+            'payment_proof'     => UploadedFile::fake()->create('recu.pdf', 120, 'application/pdf'),
+            'payment_reference' => 'VIR-2026-0002',
+        ])->assertRedirect(route('training.show', $this->trainingRequest));
+
+    $fresh = $this->trainingRequest->fresh();
+
+    $admin = User::factory()->create();
+    $admin->assignRole('super-admin');
+    $admin->services()->attach($this->service);
+
+    $this->actingAs($admin)
+        ->get(route('admin.training.show', $fresh))
+        ->assertOk();
+
+    $this->actingAs($admin)
+        ->post(route('admin.training.payment.reject', $fresh), [
+            'review_note' => [
+                'fr' => 'Le montant ne correspond pas.',
+                'ar' => 'المبلغ غير مطابق.',
+            ],
+        ])->assertRedirect(route('admin.training.show', $fresh));
+
+    $rejected = $fresh->fresh();
+    $event    = $rejected->events()->where('type', 'payment_proof_rejected')->firstOrFail();
+
+    expect($rejected->status)->toBe(TrainingRequest::STATUS_PAYMENT_PENDING)
+        ->and($rejected->hasPaymentProof())->toBeFalse()
+        ->and($rejected->payment_proof_uploaded_at)->toBeNull()
+        ->and($event->note)->toBe('Le montant ne correspond pas.')
+        ->and($rejected->documents()->where('document_key', TrainingRequest::DOC_PAYMENT_PROOF)->where('status', 'archived')->exists())->toBeTrue();
+
+    $this->actingAs($admin)->get(route('admin.training.show', $rejected))->assertOk();
+    $this->actingAs($this->citizen)->get(route('training.show', $rejected))->assertOk();
+});

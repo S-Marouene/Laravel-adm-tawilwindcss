@@ -93,7 +93,7 @@ class TrainingRequest extends Model
         'depositor_type', 'company_name',
         'cin', 'nom_prenom', 'phone',
         'governorate_id', 'delegation_id',
-        'training_type', 'training_kind', 'notes', 'planned_session_id',
+        'training_type', 'training_kind', 'notes', 'planned_session_id', 'session_confirmed_at',
         // Payment
         'fee_amount', 'receipt_number', 'paid_at',
         'payment_method', 'payment_online_ref', 'payment_reference',
@@ -119,6 +119,7 @@ class TrainingRequest extends Model
         'paid_at'                => 'datetime',
         'payment_proof_uploaded_at' => 'datetime',
         'payment_proof_verified_at' => 'datetime',
+        'session_confirmed_at'      => 'datetime',
         'training_start_date'    => 'date',
         'training_start_time'    => 'datetime:H:i',
         'result_at'              => 'datetime',
@@ -280,6 +281,12 @@ class TrainingRequest extends Model
     public function isPaid(): bool
     {
         return $this->paid_at !== null && $this->receipt_number !== null;
+    }
+
+    /** A paid person promoted to the official roster of a planned formation. */
+    public function isSessionConfirmed(): bool
+    {
+        return $this->session_confirmed_at !== null;
     }
 
     // -----------------------------------------------------------------------

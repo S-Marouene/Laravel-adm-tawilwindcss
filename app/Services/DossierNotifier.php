@@ -662,6 +662,13 @@ class DossierNotifier
                 "قام صاحب الطلب بحذف إثبات دفع معلوم التكوين {$ref}.",
                 'info',
             ],
+            'payment_proof_rejected' => [
+                'Justificatif de virement rejeté',
+                "Le justificatif de virement de votre formation {$ref} a été rejeté. Consultez la note de l'administration puis téléversez un nouveau justificatif.",
+                'تم رفض إثبات التحويل البنكي',
+                "تم رفض إثبات التحويل البنكي الخاص بطلب التكوين {$ref}. يرجى الاطلاع على ملاحظة الإدارة ثم رفع إثبات جديد.",
+                'warning',
+            ],
             'payment_confirmed' => [
                 'Paiement confirmé',
                 "Le paiement de votre formation {$ref} a été confirmé. La date de début vous sera communiquée prochainement.",

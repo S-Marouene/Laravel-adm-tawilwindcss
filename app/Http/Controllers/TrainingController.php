@@ -281,7 +281,7 @@ class TrainingController extends Controller
         $file = $request->file('payment_proof');
         $path = $file->store("training-payments/{$trainingRequest->id}", 'local');
 
-        TrainingDocument::create([
+        $document = TrainingDocument::create([
             'training_request_id' => $trainingRequest->id,
             'document_type_id'    => null,
             'document_key'        => TrainingRequest::DOC_PAYMENT_PROOF,
@@ -300,8 +300,9 @@ class TrainingController extends Controller
         ]);
 
         $trainingRequest->logEvent('payment_proof_uploaded', null, [
-            'file'      => $file->getClientOriginalName(),
-            'reference' => $validated['payment_reference'] ?? null,
+            'document_id' => $document->id,
+            'file'        => $file->getClientOriginalName(),
+            'reference'   => $validated['payment_reference'] ?? null,
             'method'    => TrainingRequest::PAYMENT_METHOD_BANK_TRANSFER,
         ]);
 

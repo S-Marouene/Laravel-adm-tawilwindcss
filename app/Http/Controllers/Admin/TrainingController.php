@@ -255,6 +255,8 @@ class TrainingController extends Controller
             $validated = $request->validate([
                 'fee_amount'     => ['nullable', 'numeric', 'min:0'],
                 'receipt_number' => ['nullable', 'string', 'max:50'],
+                'review_note.fr' => ['nullable', 'string', 'max:2000'],
+                'review_note.ar' => ['nullable', 'string', 'max:2000'],
             ]);
 
             $fee     = $validated['fee_amount'] ?? $trainingRequest->fee_amount ?? $trainingRequest->computedFee();
@@ -263,17 +265,18 @@ class TrainingController extends Controller
                 ?? $trainingRequest->payment_reference
                 ?? ('VIR-' . $trainingRequest->id);
             $method  = TrainingRequest::PAYMENT_METHOD_BANK_TRANSFER;
+            $note    = $validated['review_note'] ?? null;
         } else {
-            // Office payment: the agent enters the real fee and the receipt
-            // number handed to the applicant.
+            // Office payment: the agent enters the receipt number handed to
+            // the applicant. The fee amount is computed automatically.
             $validated = $request->validate([
-                'fee_amount'     => ['required', 'numeric', 'min:0'],
                 'receipt_number' => ['required', 'string', 'max:50'],
             ]);
 
-            $fee     = $validated['fee_amount'];
+            $fee     = $trainingRequest->fee_amount ?? $trainingRequest->computedFee();
             $receipt = $validated['receipt_number'];
             $method  = TrainingRequest::PAYMENT_METHOD_OFFICE;
+            $note    = null;
         }
 
         $trainingRequest->update([
@@ -286,7 +289,7 @@ class TrainingController extends Controller
             'status'                    => TrainingRequest::STATUS_PAYMENT_CONFIRMED,
         ]);
 
-        $trainingRequest->logEvent('payment_recorded', null, [
+        $trainingRequest->logEvent('payment_recorded', $note, [
             'fee_amount'     => $fee,
             'receipt_number' => $receipt,
             'payment_method' => $method,
@@ -297,6 +300,65 @@ class TrainingController extends Controller
 
         return redirect()->route('admin.training.show', $trainingRequest)
             ->with('success', __('training.admin_payment_recorded'));
+    }
+
+    // =========================================================================
+    // Reject / discard a bank-transfer proof
+    // =========================================================================
+
+    public function rejectPayment(Request $request, TrainingRequest $trainingRequest): RedirectResponse
+    {
+        $this->authorize('manage training');
+        AdminScope::authorizeService(Service::SERVICE_TRAINING);
+        AdminScope::authorize($trainingRequest);
+
+        if ($trainingRequest->status !== TrainingRequest::STATUS_PAYMENT_PENDING
+            || ! $trainingRequest->hasPaymentProof()) {
+            return back()->withErrors(['payment' => __('training.payment_reject_not_allowed')]);
+        }
+
+        $validated = $request->validate([
+            'review_note.fr' => ['required', 'string', 'max:2000'],
+            'review_note.ar' => ['required', 'string', 'max:2000'],
+        ], [], [
+            'review_note.fr' => 'Note (Français)',
+            'review_note.ar' => 'Note (العربية)',
+        ]);
+
+        $activeProofs = $trainingRequest->documents()
+            ->where('document_key', TrainingRequest::DOC_PAYMENT_PROOF)
+            ->where('status', '!=', 'archived')
+            ->get();
+
+        $archivedFiles = $activeProofs->map(fn (TrainingDocument $doc) => [
+            'id'          => $doc->id,
+            'file'        => $doc->original_name,
+            'size'        => $doc->size,
+            'uploaded_at' => $doc->created_at?->format('d/m/Y H:i'),
+        ])->all();
+
+        if ($activeProofs->isNotEmpty()) {
+            TrainingDocument::whereIn('id', $activeProofs->pluck('id'))
+                ->update(['status' => 'archived']);
+        }
+
+        $trainingRequest->update([
+            'payment_method'              => null,
+            'payment_reference'           => null,
+            'payment_proof_uploaded_at'   => null,
+            'payment_proof_verified_at'   => null,
+            'payment_proof_verified_by'   => null,
+            'status'                      => TrainingRequest::STATUS_PAYMENT_PENDING,
+        ]);
+
+        $trainingRequest->logEvent('payment_proof_rejected', $validated['review_note'], [
+            'files' => $archivedFiles,
+        ]);
+
+        DossierNotifier::notify($trainingRequest, 'payment_proof_rejected', 'user', Service::SERVICE_TRAINING);
+
+        return redirect()->route('admin.training.show', $trainingRequest)
+            ->with('success', __('training.admin_payment_rejected'));
     }
 
     // =========================================================================

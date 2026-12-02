@@ -40,6 +40,7 @@ class TrainingPlannedSession extends Model
         'status',
         'is_active',
         'notes',
+        'trainers',
         'created_by',
     ];
 
@@ -50,6 +51,7 @@ class TrainingPlannedSession extends Model
         'is_active'           => 'boolean',
         'governorate_id'      => 'integer',
         'place_delegation_id' => 'integer',
+        'trainers'            => 'array',
     ];
 
     protected $attributes = [
@@ -263,6 +265,114 @@ class TrainingPlannedSession extends Model
         if ($this->capacity === null) return collect();
 
         return $this->personRoster()->slice($this->capacity);
+    }
+
+    // -----------------------------------------------------------------------
+    // Submitted vs official roster
+    // -----------------------------------------------------------------------
+
+    /** True when the roster row was promoted to the official formation. */
+    private function rowIsConfirmed(array $row): bool
+    {
+        $request     = $row['request'];
+        $participant = $row['participant'];
+
+        if ($request->isCompany() && $participant instanceof TrainingParticipant) {
+            return $participant->isSessionConfirmed();
+        }
+
+        return $request->isSessionConfirmed();
+    }
+
+    /** Every person submitted to this formation (paid or not). */
+    public function submittedRoster(): \Illuminate\Support\Collection
+    {
+        return $this->personRoster();
+    }
+
+    /** Persons already promoted to the official formation (paid only). */
+    public function officialRoster(): \Illuminate\Support\Collection
+    {
+        return $this->personRoster()
+            ->filter(fn (array $row) => $this->rowIsConfirmed($row))
+            ->values();
+    }
+
+    /** Submitted persons that are not yet part of the official formation. */
+    public function pendingRoster(): \Illuminate\Support\Collection
+    {
+        return $this->personRoster()
+            ->reject(fn (array $row) => $this->rowIsConfirmed($row))
+            ->values();
+    }
+
+    public function submittedCount(): int
+    {
+        return $this->personRoster()->count();
+    }
+
+    public function officialCount(): int
+    {
+        return $this->officialRoster()->count();
+    }
+
+    public function pendingCount(): int
+    {
+        return $this->pendingRoster()->count();
+    }
+
+    /** Submitted persons whose request is paid (eligible for confirmation). */
+    public function paidRoster(): \Illuminate\Support\Collection
+    {
+        return $this->personRoster()
+            ->filter(fn (array $row) => $row['request']->isPaid())
+            ->values();
+    }
+
+    public function paidCount(): int
+    {
+        return $this->paidRoster()->count();
+    }
+
+    public function pendingPaidCount(): int
+    {
+        return $this->pendingRoster()
+            ->filter(fn (array $row) => $row['request']->isPaid())
+            ->count();
+    }
+
+    public function officialSeatsLeft(): ?int
+    {
+        if ($this->capacity === null) return null;
+
+        return max(0, $this->capacity - $this->officialCount());
+    }
+
+    // -----------------------------------------------------------------------
+    // Trainers
+    // -----------------------------------------------------------------------
+
+    /** Normalised list of trainers: [['name' => ..., 'phone' => ...], ...]. */
+    public function trainerList(): \Illuminate\Support\Collection
+    {
+        return collect($this->trainers ?? [])
+            ->map(function ($trainer) {
+                if (is_array($trainer)) {
+                    return [
+                        'name'  => (string) ($trainer['name'] ?? ''),
+                        'phone' => (string) ($trainer['phone'] ?? ''),
+                    ];
+                }
+
+                return ['name' => (string) $trainer, 'phone' => ''];
+            })
+            ->filter(fn (array $trainer) => $trainer['name'] !== '' || $trainer['phone'] !== '')
+            ->values();
+    }
+
+    public function hasTrainers(): bool
+    {
+        return $this->trainerList()->isNotEmpty();
     }
 
     /**
