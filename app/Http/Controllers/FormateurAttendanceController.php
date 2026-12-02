@@ -5,9 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\TrainingPlannedSession;
 use App\Models\TrainingSessionTrainer;
 use App\Services\TrainingAttendanceService;
+use App\Services\TrainingResultService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
@@ -35,30 +35,103 @@ class FormateurAttendanceController extends Controller
     public function show(
         Request $request,
         TrainingPlannedSession $plannedSession,
-        TrainingAttendanceService $attendance
-    ): View {
-        $this->authorizeTrainer($plannedSession);
+        TrainingAttendanceService $attendance,
+        TrainingResultService $results
+    ): View|RedirectResponse {
+        if ($redirect = $this->authorizeTrainer($plannedSession)) {
+            return $redirect;
+        }
 
         $plannedSession->load(['governorate', 'placeDelegation']);
 
-        $date    = $attendance->resolveDate($plannedSession, $request->query('date'), notAfterToday: true);
+        $date    = $attendance->resolveDate($plannedSession, $request->query('date'));
         $sheet   = $attendance->sheet($plannedSession, $date);
         $dates   = $attendance->dates($plannedSession);
         $history = $attendance->history($plannedSession);
 
         return view('formateur.show', [
-            'session'    => $plannedSession,
-            'date'       => $date,
-            'dates'      => $dates,
-            'sheet'      => $sheet,
-            'history'    => $history,
-            'calendar'   => $attendance->calendar($plannedSession, $sheet['summary']['total']),
-            'canEdit'    => $this->sessionIsOpen($plannedSession),
-            'backRoute'  => route('formateur.index'),
-            'saveRoute'  => route('formateur.sessions.save', $plannedSession),
-            'clearRoute' => route('formateur.sessions.clear', $plannedSession),
-            'dateRoute'  => route('formateur.sessions.show', $plannedSession),
+            'session'            => $plannedSession,
+            'date'               => $date,
+            'dates'              => $dates,
+            'sheet'              => $sheet,
+            'history'            => $history,
+            'calendar'           => $attendance->calendar($plannedSession, $sheet['summary']['total']),
+            'canEdit'            => $this->sessionIsOpen($plannedSession),
+            'attendanceComplete' => $results->attendanceComplete($plannedSession),
+            'resultsComplete'    => $results->isComplete($plannedSession),
+            'resultsRoute'       => route('formateur.sessions.results.show', $plannedSession),
+            'backRoute'          => route('formateur.index'),
+            'saveRoute'          => route('formateur.sessions.save', $plannedSession),
+            'clearRoute'         => route('formateur.sessions.clear', $plannedSession),
+            'dateRoute'          => route('formateur.sessions.show', $plannedSession),
         ]);
+    }
+
+    /** Final results page for the trainer of this formation. */
+    public function results(
+        TrainingPlannedSession $plannedSession,
+        TrainingResultService $results
+    ): View|RedirectResponse {
+        if ($redirect = $this->authorizeTrainer($plannedSession)) {
+            return $redirect;
+        }
+
+        $plannedSession->load(['governorate', 'placeDelegation']);
+
+        if (! $results->attendanceComplete($plannedSession)) {
+            return redirect()
+                ->route('formateur.sessions.show', $plannedSession)
+                ->with('error', __('training.results_not_ready'));
+        }
+
+        return view('formateur.results', [
+            'session'   => $plannedSession,
+            'rows'      => $results->rows($plannedSession),
+            'summary'   => $results->summary($plannedSession),
+            'canEdit'   => $this->sessionIsOpen($plannedSession),
+            'backRoute' => route('formateur.sessions.show', $plannedSession),
+            'saveRoute' => route('formateur.sessions.results.save', $plannedSession),
+        ]);
+    }
+
+    public function saveResults(
+        Request $request,
+        TrainingPlannedSession $plannedSession,
+        TrainingResultService $results
+    ): RedirectResponse {
+        if ($redirect = $this->authorizeTrainer($plannedSession)) {
+            return $redirect;
+        }
+
+        if (! $this->sessionIsOpen($plannedSession)) {
+            return redirect()
+                ->route('formateur.sessions.show', $plannedSession)
+                ->with('error', __('training.attendance_locked'));
+        }
+
+        if (! $results->attendanceComplete($plannedSession)) {
+            return redirect()
+                ->route('formateur.sessions.show', $plannedSession)
+                ->with('error', __('training.results_not_ready'));
+        }
+
+        $validated = $request->validate([
+            'results'   => ['nullable', 'array'],
+            'results.*' => ['nullable', 'in:passed,failed'],
+            'notes'     => ['nullable', 'array'],
+            'notes.*'   => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $count = $results->save(
+            $plannedSession,
+            $validated['results'] ?? [],
+            $validated['notes'] ?? [],
+            $request->user()
+        );
+
+        return redirect()
+            ->route('formateur.sessions.results.show', $plannedSession)
+            ->with('success', __('training.results_saved_count', ['count' => $count]));
     }
 
     public function save(
@@ -66,17 +139,18 @@ class FormateurAttendanceController extends Controller
         TrainingPlannedSession $plannedSession,
         TrainingAttendanceService $attendance
     ): RedirectResponse {
-        $this->authorizeTrainer($plannedSession);
-        abort_unless($this->sessionIsOpen($plannedSession), 403, __('training.attendance_locked'));
+        if ($redirect = $this->authorizeTrainer($plannedSession)) {
+            return $redirect;
+        }
+
+        if (! $this->sessionIsOpen($plannedSession)) {
+            return redirect()
+                ->route('formateur.sessions.show', $plannedSession)
+                ->with('error', __('training.attendance_locked'));
+        }
 
         $validated = $this->validated($request);
         $date      = $attendance->assertDate($plannedSession, $validated['attendance_date']);
-
-        if ($date->gt(now()->startOfDay())) {
-            throw ValidationException::withMessages([
-                'attendance_date' => __('training.attendance_future'),
-            ]);
-        }
 
         $count = $attendance->save(
             $plannedSession,
@@ -96,8 +170,15 @@ class FormateurAttendanceController extends Controller
         TrainingPlannedSession $plannedSession,
         TrainingAttendanceService $attendance
     ): RedirectResponse {
-        $this->authorizeTrainer($plannedSession);
-        abort_unless($this->sessionIsOpen($plannedSession), 403, __('training.attendance_locked'));
+        if ($redirect = $this->authorizeTrainer($plannedSession)) {
+            return $redirect;
+        }
+
+        if (! $this->sessionIsOpen($plannedSession)) {
+            return redirect()
+                ->route('formateur.sessions.show', $plannedSession)
+                ->with('error', __('training.attendance_locked'));
+        }
 
         $validated = $request->validate([
             'attendance_date' => ['required', 'date'],
@@ -111,27 +192,26 @@ class FormateurAttendanceController extends Controller
             ->with('success', __('training.attendance_cleared'));
     }
 
-    private function authorizeTrainer(TrainingPlannedSession $session): void
+    private function authorizeTrainer(TrainingPlannedSession $session): ?RedirectResponse
     {
         $user = auth()->user();
 
-        abort_unless(
-            $user && $session->trainerAccounts()->where('user_id', $user->id)->exists(),
-            403
-        );
-    }
-
-    /** Trainers may edit only between the first and last day of the formation. */
-    private function sessionIsOpen(TrainingPlannedSession $session): bool
-    {
-        if ($session->isCancelled() || $session->isCompleted()) {
-            return false;
+        if ($user && $session->trainerAccounts()->where('user_id', $user->id)->exists()) {
+            return null;
         }
 
-        [$start, $end] = app(TrainingAttendanceService::class)->dateRange($session);
-        $today = now()->startOfDay();
+        return redirect()
+            ->route('formateur.index')
+            ->with('error', __('training.formateur_session_forbidden'));
+    }
 
-        return $today->betweenIncluded($start, $end);
+    /**
+     * Trainers may correct the sheet at any time, including after the
+     * formation dates. Only a cancelled or closed formation is read-only.
+     */
+    private function sessionIsOpen(TrainingPlannedSession $session): bool
+    {
+        return ! $session->isCancelled() && ! $session->isCompleted();
     }
 
     /** @return array<string, mixed> */

@@ -298,6 +298,8 @@ Route::middleware(['auth', 'formateur'])->prefix('formateur')->name('formateur.'
     Route::get('/', [FormateurAttendanceController::class, 'index'])->name('index');
     Route::get('/sessions/{plannedSession}', [FormateurAttendanceController::class, 'show'])->name('sessions.show');
     Route::post('/sessions/{plannedSession}', [FormateurAttendanceController::class, 'save'])->name('sessions.save');
+    Route::get('/sessions/{plannedSession}/results', [FormateurAttendanceController::class, 'results'])->name('sessions.results.show');
+    Route::post('/sessions/{plannedSession}/results', [FormateurAttendanceController::class, 'saveResults'])->name('sessions.results.save');
     Route::delete('/sessions/{plannedSession}', [FormateurAttendanceController::class, 'clear'])->name('sessions.clear');
 });
 

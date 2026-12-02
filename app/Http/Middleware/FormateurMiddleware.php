@@ -18,7 +18,9 @@ class FormateurMiddleware
         $user = $request->user();
 
         if (! $user instanceof User || ! $user->isFormateur()) {
-            abort(403, 'Espace formateur réservé aux formateurs.');
+            return redirect()
+                ->route('dashboard')
+                ->with('error', __('training.formateur_portal_forbidden'));
         }
 
         return $next($request);

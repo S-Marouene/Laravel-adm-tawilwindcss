@@ -42,24 +42,47 @@ class TrainingAttendanceService
         return [$start, $end];
     }
 
-    /** Every calendar day of the formation. */
+    /**
+     * Attendance is only taken on working days: Saturday and Sunday are not
+     * formation days.
+     */
+    public function isTrainingDay(Carbon $day): bool
+    {
+        return ! $day->isWeekend();
+    }
+
+    /**
+     * Every formation day, weekends excluded.
+     *
+     * A formation planned entirely on a weekend keeps its calendar days so
+     * the sheet never becomes impossible to fill.
+     */
     public function dates(TrainingPlannedSession $session): Collection
     {
         [$start, $end] = $this->dateRange($session);
 
         $dates = collect();
         for ($day = $start->copy(); $day->lte($end); $day->addDay()) {
-            $dates->push($day->copy());
+            if ($this->isTrainingDay($day)) {
+                $dates->push($day->copy());
+            }
+        }
+
+        if ($dates->isEmpty()) {
+            for ($day = $start->copy(); $day->lte($end); $day->addDay()) {
+                $dates->push($day->copy());
+            }
         }
 
         return $dates;
     }
 
     /**
-     * Date used by the sheet. Invalid/out-of-range values are clamped so the
-     * page always opens on a real formation day.
+     * Date used by the sheet. It defaults to today when today belongs to the
+     * formation; otherwise the closest formation day is opened. Any other
+     * formation day can be opened explicitly (including a future day).
      */
-    public function resolveDate(TrainingPlannedSession $session, ?string $date, bool $notAfterToday = false): Carbon
+    public function resolveDate(TrainingPlannedSession $session, ?string $date): Carbon
     {
         [$start, $end] = $this->dateRange($session);
 
@@ -67,13 +90,6 @@ class TrainingAttendanceService
             $resolved = $date ? Carbon::parse($date)->startOfDay() : now()->startOfDay();
         } catch (Throwable) {
             $resolved = now()->startOfDay();
-        }
-
-        if ($notAfterToday) {
-            $today = now()->startOfDay();
-            if ($resolved->gt($today)) {
-                $resolved = $today->copy();
-            }
         }
 
         if ($resolved->lt($start)) {
@@ -84,10 +100,32 @@ class TrainingAttendanceService
             $resolved = $end->copy();
         }
 
-        return $resolved;
+        $dates = $this->dates($session);
+
+        if ($dates->contains(fn (Carbon $day) => $day->isSameDay($resolved))) {
+            return $resolved;
+        }
+
+        // Today is a weekend (or the formation starts/ends on a weekend):
+        // open the closest real formation day.
+        $closest  = $dates->first();
+        $distance = PHP_INT_MAX;
+
+        foreach ($dates as $day) {
+            $current = abs((int) $day->diffInDays($resolved));
+            if ($current < $distance) {
+                $distance = $current;
+                $closest  = $day;
+            }
+        }
+
+        return $closest ?? $start;
     }
 
-    /** Strict validation for writes. */
+    /**
+     * Strict validation for writes: only a real formation day (weekday inside
+     * the planned range) can receive attendance.
+     */
     public function assertDate(TrainingPlannedSession $session, string $date): Carbon
     {
         try {
@@ -103,6 +141,12 @@ class TrainingAttendanceService
         if ($resolved->lt($start) || $resolved->gt($end)) {
             throw ValidationException::withMessages([
                 'attendance_date' => __('training.attendance_outside_dates'),
+            ]);
+        }
+
+        if (! $this->isTrainingDay($resolved)) {
+            throw ValidationException::withMessages([
+                'attendance_date' => __('training.attendance_weekend'),
             ]);
         }
 
@@ -134,6 +178,7 @@ class TrainingAttendanceService
                 'token'       => $row['token'],
                 'name'        => $participant->nom_prenom ?? $request->nom_prenom,
                 'cin'         => $participant->cin ?? $request->cin,
+                'phone'       => $participant->phone ?? $request->phone,
                 'company'     => $request->isCompany() ? ($request->company_name ?: __('training.planned_waitlist_company')) : null,
                 'request'     => $request,
                 'participant' => $participant,
@@ -242,11 +287,11 @@ class TrainingAttendanceService
     }
 
     /**
-     * Every formation day with its attendance totals.
+     * Every calendar day of the formation with its attendance totals.
      *
-     * Days without saved rows are still listed (saved = false) so the
-     * calendar always reflects the whole formation, not only the days that
-     * were already filled.
+     * Weekends are still displayed (so the calendar looks complete) but are
+     * flagged and disabled. Days without saved rows are listed with
+     * saved = false so the calendar reflects the whole formation.
      *
      * @return Collection<int, array<string, mixed>>
      */
@@ -254,23 +299,32 @@ class TrainingAttendanceService
     {
         $total ??= $this->officialRows($session)->count();
 
+        [$start, $end] = $this->dateRange($session);
+
         $records = TrainingPlannedAttendance::query()
             ->where('training_planned_session_id', $session->id)
             ->get(['attendance_date', 'status'])
             ->groupBy(fn (TrainingPlannedAttendance $row) => $row->attendance_date->toDateString());
 
-        return $this->dates($session)->map(function (Carbon $day) use ($records, $total) {
-            $rows  = $records->get($day->toDateString(), collect());
-            $saved = $rows->isNotEmpty();
+        $days = collect();
+        for ($day = $start->copy(); $day->lte($end); $day->addDay()) {
+            $days->push($day->copy());
+        }
+
+        return $days->map(function (Carbon $day) use ($records, $total) {
+            $isWeekend = ! $this->isTrainingDay($day);
+            $rows      = $records->get($day->toDateString(), collect());
+            $saved     = ! $isWeekend && $rows->isNotEmpty();
 
             return [
-                'date'     => $day,
-                'total'    => $total,
-                'present'  => $saved ? $rows->where('status', TrainingPlannedAttendance::PRESENT)->count() : 0,
-                'absent'   => $saved ? $rows->where('status', TrainingPlannedAttendance::ABSENT)->count() : 0,
-                'excused'  => $saved ? $rows->where('status', TrainingPlannedAttendance::EXCUSED)->count() : 0,
-                'saved'    => $saved,
-                'is_today' => $day->isToday(),
+                'date'       => $day,
+                'total'      => $total,
+                'present'    => $saved ? $rows->where('status', TrainingPlannedAttendance::PRESENT)->count() : 0,
+                'absent'     => $saved ? $rows->where('status', TrainingPlannedAttendance::ABSENT)->count() : 0,
+                'excused'    => $saved ? $rows->where('status', TrainingPlannedAttendance::EXCUSED)->count() : 0,
+                'saved'      => $saved,
+                'is_weekend' => $isWeekend,
+                'is_today'   => $day->isToday(),
             ];
         });
     }

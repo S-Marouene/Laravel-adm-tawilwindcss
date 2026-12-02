@@ -16,10 +16,15 @@ class TrainingParticipant extends Model
         'phone',
         'training_kind',
         'priority',
+        'result',
+        'result_note',
+        'result_at',
+        'result_by',
     ];
 
     protected $casts = [
         'session_confirmed_at' => 'datetime',
+        'result_at'            => 'datetime',
     ];
 
     // -----------------------------------------------------------------------
@@ -36,6 +41,11 @@ class TrainingParticipant extends Model
         return $this->belongsTo(TrainingPlannedSession::class, 'planned_session_id');
     }
 
+    public function resultReviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'result_by');
+    }
+
     // -----------------------------------------------------------------------
     // Helpers
     // -----------------------------------------------------------------------
@@ -49,6 +59,23 @@ class TrainingParticipant extends Model
     public function isSessionConfirmed(): bool
     {
         return $this->session_confirmed_at !== null;
+    }
+
+    public function isPassed(): bool
+    {
+        return $this->result === TrainingRequest::STATUS_PASSED;
+    }
+
+    public function isFailed(): bool
+    {
+        return $this->result === TrainingRequest::STATUS_FAILED;
+    }
+
+    public function resultLabel(): ?string
+    {
+        return in_array($this->result, [TrainingRequest::STATUS_PASSED, TrainingRequest::STATUS_FAILED], true)
+            ? __('training.result_' . $this->result)
+            : null;
     }
 
     /**

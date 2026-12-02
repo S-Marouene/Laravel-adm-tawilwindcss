@@ -281,6 +281,10 @@ class TrainingSessionRosterService
                         $participant->update([
                             'planned_session_id'   => null,
                             'session_confirmed_at' => null,
+                            'result'               => null,
+                            'result_note'          => null,
+                            'result_at'            => null,
+                            'result_by'            => null,
                         ]);
 
                         $this->forgetAttendance($session, 'person:' . $participant->id);
@@ -329,6 +333,10 @@ class TrainingSessionRosterService
                 $participant->update([
                     'planned_session_id'   => null,
                     'session_confirmed_at' => null,
+                    'result'               => null,
+                    'result_note'          => null,
+                    'result_at'            => null,
+                    'result_by'            => null,
                 ]);
 
                 $this->forgetAttendance($session, $token);

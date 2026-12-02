@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\EncryptedWithFallback;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -19,7 +20,7 @@ class TrainingSessionTrainer extends Model
     ];
 
     protected $casts = [
-        'temp_password' => 'encrypted',
+        'temp_password' => EncryptedWithFallback::class,
     ];
 
     // -----------------------------------------------------------------------

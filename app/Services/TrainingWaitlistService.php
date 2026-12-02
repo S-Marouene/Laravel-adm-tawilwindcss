@@ -233,7 +233,14 @@ class TrainingWaitlistService
     {
         TrainingParticipant::query()
             ->where('planned_session_id', $session->id)
-            ->update(['planned_session_id' => null]);
+            ->update([
+                'planned_session_id'   => null,
+                'session_confirmed_at' => null,
+                'result'               => null,
+                'result_note'          => null,
+                'result_at'            => null,
+                'result_by'            => null,
+            ]);
 
         TrainingRequest::query()
             ->where('planned_session_id', $session->id)

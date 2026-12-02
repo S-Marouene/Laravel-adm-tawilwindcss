@@ -30,7 +30,9 @@ class RestrictFormateurAccess
             || $request->routeIs('locale.*');
 
         if (! $allowed) {
-            abort(403, __('training.formateur_restricted'));
+            return redirect()
+                ->route('formateur.index')
+                ->with('warning', __('training.formateur_restricted'));
         }
 
         return $next($request);

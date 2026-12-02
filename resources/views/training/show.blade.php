@@ -959,24 +959,42 @@
                         @endif
 
                         {{-- Result --}}
-                        @if ($tr->result)
-                        <div class="bg-surface-container-lowest border {{ $tr->result === 'passed' ? 'border-emerald-200 dark:border-emerald-800/40' : 'border-red-200 dark:border-red-800/40' }} rounded-lg shadow-sm overflow-hidden">
+                        @php $userResultRows = $resultRows ?? collect(); @endphp
+                        @if ($userResultRows->isNotEmpty())
+                        @php $allPassed = $userResultRows->every(fn ($row) => $row['result'] === 'passed'); @endphp
+                        <div class="bg-surface-container-lowest border {{ $allPassed ? 'border-emerald-200 dark:border-emerald-800/40' : 'border-red-200 dark:border-red-800/40' }} rounded-lg shadow-sm overflow-hidden">
                             <div class="flex items-center gap-2.5 p-5 md:px-6 border-b border-surface-dim">
-                                <span class="w-8 h-8 rounded {{ $tr->result === 'passed' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700' }} flex items-center justify-center shrink-0">
+                                <span class="w-8 h-8 rounded {{ $allPassed ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700' }} flex items-center justify-center shrink-0">
                                     <span class="material-symbols-outlined text-base" aria-hidden="true">grading</span>
                                 </span>
                                 <div>
                                     <h3 class="text-headline-sm font-headline-sm text-on-surface">{{ __('training.result_title') }}</h3>
+                                    @if ($tr->isCompany())
+                                        <p class="text-xs text-secondary mt-0.5">{{ __('training.results_user_company_hint') }}</p>
+                                    @endif
                                 </div>
                             </div>
-                            <div class="p-5 md:p-6">
-                                <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded {{ $tr->result === 'passed' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800' }} text-sm font-bold mb-3">
-                                    <span class="material-symbols-outlined text-base" style="font-variation-settings:'FILL' 1" aria-hidden="true">{{ $tr->result === 'passed' ? 'workspace_premium' : 'cancel' }}</span>
-                                    {{ __('training.result_' . $tr->result) }}
-                                </span>
-                                @if ($tr->result_note)
-                                    <p class="text-sm text-on-surface whitespace-pre-line leading-relaxed">{{ $tr->result_note }}</p>
-                                @endif
+                            <div class="p-5 md:p-6 space-y-3">
+                                @foreach ($userResultRows as $row)
+                                    @php $rowPassed = $row['result'] === 'passed'; @endphp
+                                    <div class="rounded-lg border {{ $rowPassed ? 'border-emerald-200 bg-emerald-50/40 dark:border-emerald-800/40 dark:bg-emerald-900/10' : 'border-red-200 bg-red-50/40 dark:border-red-800/40 dark:bg-red-900/10' }} px-4 py-3">
+                                        <div class="flex flex-wrap items-center justify-between gap-2">
+                                            <div class="min-w-0">
+                                                <p class="text-sm font-bold text-on-surface truncate">{{ $row['name'] ?: '—' }}</p>
+                                                @if (! empty($row['cin']))
+                                                    <p class="text-[11px] text-secondary" dir="ltr">CIN: {{ $row['cin'] }}</p>
+                                                @endif
+                                            </div>
+                                            <span class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold {{ $rowPassed ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300' }}">
+                                                <span class="material-symbols-outlined text-sm" style="font-variation-settings:'FILL' 1" aria-hidden="true">{{ $rowPassed ? 'workspace_premium' : 'cancel' }}</span>
+                                                {{ __('training.result_' . $row['result']) }}
+                                            </span>
+                                        </div>
+                                        @if (! empty($row['note']))
+                                            <p class="mt-2 text-xs text-on-surface whitespace-pre-line leading-relaxed">{{ $row['note'] }}</p>
+                                        @endif
+                                    </div>
+                                @endforeach
                             </div>
                         </div>
                         @endif

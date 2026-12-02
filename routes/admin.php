@@ -216,6 +216,10 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified', 'admin']
         ->name('training.attendance.save');
     Route::delete('training/sessions/{plannedSession}/attendance', [AdminTrainingAttendanceController::class, 'clear'])
         ->name('training.attendance.clear');
+    Route::get('training/sessions/{plannedSession}/results', [AdminTrainingAttendanceController::class, 'results'])
+        ->name('training.results.show');
+    Route::post('training/sessions/{plannedSession}/results', [AdminTrainingAttendanceController::class, 'saveResults'])
+        ->name('training.results.save');
     Route::post('training/sessions/{plannedSession}/trainers/{trainer}/password', [AdminTrainingAttendanceController::class, 'regeneratePassword'])
         ->name('training.trainers.regenerate');
 

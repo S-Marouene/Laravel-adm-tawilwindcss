@@ -8,6 +8,7 @@ use App\Models\TrainingPlannedSession;
 use App\Models\TrainingRequest;
 use App\Models\Service;
 use App\Services\DossierNotifier;
+use App\Services\TrainingResultService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -37,7 +38,7 @@ class TrainingController extends Controller
     // Show
     // =========================================================================
 
-    public function show(TrainingRequest $trainingRequest): View
+    public function show(TrainingRequest $trainingRequest, TrainingResultService $results): View
     {
         if ($trainingRequest->user_id !== auth()->id()) abort(403);
 
@@ -45,6 +46,7 @@ class TrainingController extends Controller
 
         return view('training.show', [
             'trainingRequest'      => $trainingRequest,
+            'resultRows'           => $results->requestRows($trainingRequest),
             'documentGroups'       => $trainingRequest->documentGroups(),
             'documentRequirements' => $trainingRequest->documentRequirements(),
             'archivedDocuments'    => $trainingRequest->documents->filter(fn ($d) => $d->status === 'archived')->sortBy('created_at'),

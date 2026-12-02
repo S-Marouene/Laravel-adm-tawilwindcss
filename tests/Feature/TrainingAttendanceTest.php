@@ -7,6 +7,9 @@ use App\Models\TrainingPlannedSession;
 use App\Models\TrainingRequest;
 use App\Models\TrainingSessionTrainer;
 use App\Models\User;
+use App\Services\TrainingAttendanceService;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -275,11 +278,13 @@ test('a formateur cannot open a formation he is not assigned to', function () {
 
     $this->actingAs($trainerUser)
         ->get(route('formateur.sessions.show', $otherSession))
-        ->assertForbidden();
+        ->assertRedirect(route('formateur.index'))
+        ->assertSessionHas('error', __('training.formateur_session_forbidden'));
 
     $this->actingAs($trainerUser)
         ->get(route('admin.dashboard'))
-        ->assertForbidden();
+        ->assertRedirect(route('formateur.index'))
+        ->assertSessionHas('warning', __('training.formateur_restricted'));
 });
 
 test('a formateur account can only reach the trainer portal', function () {
@@ -297,41 +302,52 @@ test('a formateur account can only reach the trainer portal', function () {
     $this->actingAs($trainerUser)->get(route('formateur.index'))->assertOk();
     $this->actingAs($trainerUser)->get(route('formateur.sessions.show', $session))->assertOk();
 
-    // Every citizen / back-office page is blocked: the account only exists to
-    // fill attendance sheets.
-    $this->actingAs($trainerUser)->get('/')->assertForbidden();
-    $this->actingAs($trainerUser)->get('/dashboard')->assertForbidden();
-    $this->actingAs($trainerUser)->get('/profile')->assertForbidden();
-    $this->actingAs($trainerUser)->get('/admin')->assertForbidden();
+    // Every citizen / back-office page redirects to the trainer portal: the
+    // account only exists to fill attendance sheets.
+    $this->actingAs($trainerUser)->get('/')->assertRedirect(route('formateur.index'));
+    $this->actingAs($trainerUser)->get('/dashboard')->assertRedirect(route('formateur.index'));
+    $this->actingAs($trainerUser)->get('/profile')->assertRedirect(route('formateur.index'));
+    $this->actingAs($trainerUser)->get('/admin')->assertRedirect(route('formateur.index'));
 
     // Logging out must always remain possible.
     $this->actingAs($trainerUser)->post(route('logout'))->assertRedirect('/');
 });
 
-test('a trainer cannot mark a future day and an admin can read the saved sheet', function () {
+test('a trainer can mark a future day like an admin and the saved sheet is readable', function () {
     $centrale = attendanceStaff();
-    $session  = attendanceSession();
-    $request  = attendancePaidRequest($session, $centrale);
+
+    $start = now()->addWeek()->startOfWeek(Carbon::MONDAY)->startOfDay();
+    $session = TrainingPlannedSession::create([
+        'training_type' => 'prevention_level1',
+        'starts_at'     => $start,
+        'ends_at'       => $start->copy()->addDays(4),
+        'capacity'      => 20,
+        'status'        => TrainingPlannedSession::STATUS_PLANNED,
+    ]);
+
+    $request = attendancePaidRequest($session, $centrale);
 
     confirmAttendanceRoster($centrale, $session, $request, [
         ['name' => 'Date Trainer', 'phone' => '23000000'],
     ]);
 
     $trainerUser = TrainingSessionTrainer::firstOrFail()->user;
+    $future      = $start->toDateString();
 
     $this->actingAs($trainerUser)->post(route('formateur.sessions.save', $session), [
-        'attendance_date' => now()->addDay()->toDateString(),
-        'attendance'      => ['request:' . $request->id => 'absent'],
-    ])->assertSessionHasErrors('attendance_date');
-
-    $this->actingAs($centrale)->post(route('admin.training.attendance.save', $session), [
-        'attendance_date' => now()->toDateString(),
+        'attendance_date' => $future,
         'attendance'      => ['request:' . $request->id => 'absent'],
         'notes'           => ['request:' . $request->id => 'Urgent'],
-    ])->assertRedirect();
+    ])->assertRedirect(route('formateur.sessions.show', [$session, 'date' => $future]));
+
+    expect(TrainingPlannedAttendance::query()
+        ->where('training_planned_session_id', $session->id)
+        ->where('roster_key', 'request:' . $request->id)
+        ->whereDate('attendance_date', $future)
+        ->exists())->toBeTrue();
 
     $this->actingAs($centrale)
-        ->get(route('admin.training.attendance.show', $session))
+        ->get(route('admin.training.attendance.show', [$session, 'date' => $future]))
         ->assertOk()
         ->assertSee(__('training.attendance_sheet_title'))
         ->assertSee('Attendance Person')
@@ -392,4 +408,169 @@ test('removing a trainer deletes the temporary account', function () {    $centr
     expect(User::find($userId))->toBeNull()
         ->and(TrainingSessionTrainer::count())->toBe(1)
         ->and(TrainingSessionTrainer::firstOrFail()->name)->toBe('Replacement Trainer');
+});
+
+test('a formateur can still correct absences after the formation dates', function () {
+    $centrale = attendanceStaff();
+    $session  = attendanceSession();
+    $request  = attendancePaidRequest($session, $centrale, 'Late Correction');
+
+    $request->update(['phone' => '98123456']);
+
+    confirmAttendanceRoster($centrale, $session, $request, [
+        ['name' => 'Late Trainer', 'phone' => '26000000'],
+    ]);
+
+    $trainerUser = TrainingSessionTrainer::firstOrFail()->user;
+
+    // The formation is over: the sheet must stay editable.
+    $this->travelTo(now()->addDays(10));
+
+    $this->actingAs($trainerUser)
+        ->get(route('formateur.sessions.show', $session))
+        ->assertOk()
+        ->assertSee('Late Correction')
+        ->assertSee('98123456')
+        ->assertSee(__('training.attendance_phone'));
+
+    $this->actingAs($trainerUser)->post(route('formateur.sessions.save', $session), [
+        'attendance_date' => $session->starts_at->toDateString(),
+        'attendance'      => ['request:' . $request->id => 'absent'],
+    ])->assertRedirect();
+
+    expect(TrainingPlannedAttendance::where('roster_key', 'request:' . $request->id)->first()?->status)
+        ->toBe(TrainingPlannedAttendance::ABSENT);
+});
+
+test('the sheet opens on the closest formation day when today is outside the formation', function () {
+    $centrale = attendanceStaff();
+    $session  = attendanceSession();
+    $request  = attendancePaidRequest($session, $centrale, 'Outside Date');
+
+    confirmAttendanceRoster($centrale, $session, $request, [
+        ['name' => 'Outside Trainer', 'phone' => '29000000'],
+    ]);
+
+    $trainerUser = TrainingSessionTrainer::firstOrFail()->user;
+
+    // Two weeks later the formation is over: the sheet must open on the
+    // closest formation day, not on today.
+    $this->travelTo(now()->addDays(14));
+
+    $this->actingAs($trainerUser)
+        ->get(route('formateur.sessions.show', $session))
+        ->assertOk()
+        ->assertSee('value="' . $session->ends_at->toDateString() . '"', false)
+        ->assertSee('Outside Date');
+
+    // A date outside the formation is no longer accepted.
+    $this->actingAs($trainerUser)->post(route('formateur.sessions.save', $session), [
+        'attendance_date' => now()->toDateString(),
+        'attendance'      => ['request:' . $request->id => 'absent'],
+    ])->assertSessionHasErrors('attendance_date');
+
+    expect(TrainingPlannedAttendance::count())->toBe(0);
+});
+
+test('a future formation day can be opened from the calendar', function () {
+    $centrale = attendanceStaff();
+
+    $session = TrainingPlannedSession::create([
+        'training_type' => 'prevention_level1',
+        'starts_at'     => Carbon::parse('2026-12-07'), // Monday
+        'ends_at'       => Carbon::parse('2026-12-11'), // Friday
+        'capacity'      => 10,
+        'status'        => TrainingPlannedSession::STATUS_PLANNED,
+    ]);
+
+    $request = attendancePaidRequest($session, $centrale, 'Future Date');
+
+    confirmAttendanceRoster($centrale, $session, $request, [
+        ['name' => 'Future Trainer', 'phone' => '29111111'],
+    ]);
+
+    $trainerUser = TrainingSessionTrainer::firstOrFail()->user;
+
+    $this->travelTo(Carbon::parse('2026-12-02')); // Wednesday before the formation
+
+    // The calendar links every formation day, including future ones.
+    $this->actingAs($trainerUser)
+        ->get(route('formateur.sessions.show', $session))
+        ->assertOk()
+        ->assertSee('date=2026-12-09', false);
+
+    // Clicking that day opens the sheet on the requested date instead of
+    // clamping it back to today.
+    $this->actingAs($trainerUser)
+        ->get(route('formateur.sessions.show', [$session, 'date' => '2026-12-09']))
+        ->assertOk()
+        ->assertSee('value="2026-12-09"', false)
+        ->assertSee('Future Date');
+});
+
+test('an unreadable trainer password does not break the admin page', function () {
+    $centrale = attendanceStaff();
+    $session  = attendanceSession();
+    $request  = attendancePaidRequest($session, $centrale);
+
+    confirmAttendanceRoster($centrale, $session, $request, [
+        ['name' => 'Legacy Trainer', 'phone' => '28000000'],
+    ]);
+
+    // Simulate a row encrypted with another APP_KEY (or imported data):
+    // reading it used to throw DecryptException and break the whole page.
+    DB::table('training_session_trainers')->update(['temp_password' => 'invalid-payload']);
+
+    $this->actingAs($centrale)
+        ->get(route('admin.training.planned.show', $session))
+        ->assertOk()
+        ->assertSee(__('training.planned_trainer_password'))
+        ->assertSee(__('training.planned_trainer_password_unreadable'));
+
+    expect(TrainingSessionTrainer::firstOrFail()->temp_password)->toBeNull();
+});
+
+test('weekends are shown disabled in the calendar and cannot be saved', function () {
+    $centrale = attendanceStaff();
+
+    $session = TrainingPlannedSession::create([
+        'training_type' => 'prevention_level1',
+        'starts_at'     => Carbon::parse('2026-12-05'), // Saturday
+        'ends_at'       => Carbon::parse('2026-12-13'), // Sunday
+        'capacity'      => 10,
+        'status'        => TrainingPlannedSession::STATUS_PLANNED,
+    ]);
+
+    $request = attendancePaidRequest($session, $centrale);
+
+    confirmAttendanceRoster($centrale, $session, $request, [
+        ['name' => 'Weekend Trainer', 'phone' => '27000000'],
+    ]);
+
+    $service  = app(TrainingAttendanceService::class);
+    $dates    = $service->dates($session);
+    $calendar = $service->calendar($session);
+
+    expect($dates->count())->toBe(5)
+        ->and($dates->every(fn (Carbon $day) => ! $day->isWeekend()))->toBeTrue()
+        ->and($dates->first()->toDateString())->toBe('2026-12-07')
+        ->and($dates->last()->toDateString())->toBe('2026-12-11')
+        ->and($calendar->count())->toBe(9)
+        ->and($calendar->where('is_weekend', true)->count())->toBe(4)
+        ->and($calendar->where('is_weekend', false)->count())->toBe(5)
+        ->and($calendar->firstWhere('is_weekend', true)['date']->toDateString())->toBe('2026-12-05')
+        ->and($service->resolveDate($session, '2026-12-05')->toDateString())->toBe('2026-12-07');
+
+    $this->actingAs($centrale)
+        ->get(route('admin.training.attendance.show', $session))
+        ->assertOk()
+        ->assertSee(__('training.attendance_weekend_label'))
+        ->assertSee(__('training.attendance_no_presence'));
+
+    $this->actingAs($centrale)->post(route('admin.training.attendance.save', $session), [
+        'attendance_date' => '2026-12-05',
+        'attendance'      => ['request:' . $request->id => 'absent'],
+    ])->assertSessionHasErrors('attendance_date');
+
+    expect(TrainingPlannedAttendance::count())->toBe(0);
 });

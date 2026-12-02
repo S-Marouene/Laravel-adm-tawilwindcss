@@ -130,7 +130,15 @@
                         </div>
                         <div class="flex items-center justify-between gap-2">
                             <dt class="text-secondary">{{ __('training.planned_trainer_password') }}</dt>
-                            <dd class="font-mono font-bold text-on-surface dark:text-gray-200" dir="ltr">{{ $trainer->temp_password ?: '—' }}</dd>
+                            <dd class="font-mono font-bold text-on-surface dark:text-gray-200" dir="ltr">
+                                @if ($trainer->temp_password)
+                                    {{ $trainer->temp_password }}
+                                @else
+                                    <span class="font-sans text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                                        {{ __('training.planned_trainer_password_unreadable') }}
+                                    </span>
+                                @endif
+                            </dd>
                         </div>
                     </dl>
 

@@ -53,6 +53,22 @@
         </header>
 
         <main class="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
+            @if ($errors->any())
+                <div class="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900/50 dark:bg-red-900/15 dark:text-red-300">
+                    <div class="flex items-start gap-2">
+                        <span class="material-symbols-outlined text-base" aria-hidden="true">error</span>
+                        <div>
+                            <p class="font-bold">{{ __('training.formateur_save_error') }}</p>
+                            <ul class="mt-1 list-inside list-disc space-y-0.5 text-xs">
+                                @foreach ($errors->all() as $error)
+                                    <li>{{ $error }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            @endif
+
             @yield('content')
         </main>
 

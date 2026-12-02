@@ -2,11 +2,16 @@
     $people      = $sheet['people'];
     $summary     = $sheet['summary'];
     $calendar    = $calendar ?? collect();
+    $dates       = $dates ?? collect();
     $selectedKey = $date->toDateString();
     $nonPresent  = $people->filter(fn ($person) => in_array($person['status'], ['absent', 'excused'], true))->values();
     $dateIndex   = $dates->search(fn ($day) => $day->isSameDay($date));
     $previousDay = $dateIndex !== false && $dateIndex > 0 ? $dates[$dateIndex - 1] : null;
     $nextDay     = $dateIndex !== false && isset($dates[$dateIndex + 1]) ? $dates[$dateIndex + 1] : null;
+
+    $attendanceComplete = $attendanceComplete ?? false;
+    $resultsComplete    = $resultsComplete ?? false;
+    $resultsRoute       = $resultsRoute ?? null;
 @endphp
 
 <div class="mb-6 flex flex-wrap items-start justify-between gap-3">
@@ -44,7 +49,8 @@
                    value="{{ $date->toDateString() }}"
                    min="{{ $dates->first()?->toDateString() }}"
                    max="{{ $dates->last()?->toDateString() }}"
-                   onchange="this.form.submit()"
+                   data-dates='@json($dates->map(fn ($day) => $day->toDateString())->values())'
+                   onchange="window.snapAttendanceDate && window.snapAttendanceDate(this)"
                    class="rounded-xl border border-surface-dim bg-surface-container-lowest px-3 py-2 text-sm font-semibold dark:border-gray-600 dark:bg-gray-900/50 dark:text-gray-100">
         </form>
 
@@ -110,52 +116,98 @@
     <div class="grid grid-cols-2 gap-2 p-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
         @foreach ($calendar as $day)
             @php
-                $isSelected = $day['date']->toDateString() === $selectedKey;
-                $isFuture   = $day['date']->isFuture();
+                $isWeekend  = $day['is_weekend'];
+                $isSelected = ! $isWeekend && $day['date']->toDateString() === $selectedKey;
+                $isDisabled = $isWeekend;
                 $ratio      = $day['saved'] ? $day['present'] . '/' . $day['total'] : '—/' . $day['total'];
             @endphp
-            <a href="{{ $dateRoute }}?date={{ $day['date']->toDateString() }}#attendance-details"
-               @if ($isFuture) aria-disabled="true" @endif
-               title="{{ $isFuture
-                    ? __('training.attendance_calendar_future', ['date' => $day['date']->format('d/m/Y')])
+            <a @if (! $isWeekend) href="{{ $dateRoute }}?date={{ $day['date']->toDateString() }}#attendance-details" @endif
+               @if ($isWeekend) aria-disabled="true" tabindex="-1" @endif
+               @if ($isSelected) aria-current="date" @endif
+               title="{{ $isWeekend
+                    ? __('training.attendance_weekend')
                     : __('training.attendance_calendar_open', ['date' => $day['date']->format('d/m/Y')]) }}"
-               class="rounded-xl border p-2.5 text-center transition
-                      {{ $isFuture ? 'cursor-not-allowed opacity-55 pointer-events-none' : 'hover:-translate-y-0.5 hover:shadow-sm' }}
-                      {{ $isSelected
-                            ? 'border-gov-500 bg-gov-50 ring-2 ring-gov-500/30 dark:border-gov-500 dark:bg-gov-900/20'
-                            : 'border-surface-dim bg-surface-container-low/30 hover:bg-surface-container dark:border-gray-700 dark:hover:bg-gray-800/60' }}
-                      {{ (! $day['saved'] && ! $isSelected) ? 'border-dashed' : '' }}">
+               class="group relative block rounded-xl border p-3 text-center transition duration-200
+                      {{ $isDisabled ? 'cursor-not-allowed opacity-55 pointer-events-none' : 'cursor-pointer hover:-translate-y-1 hover:shadow-lg hover:ring-2 hover:ring-gov-400/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gov-500/40' }}
+                      {{ $isWeekend
+                            ? 'border-dashed border-surface-dim bg-surface-container-low/40 dark:border-gray-700 dark:bg-gray-800/40'
+                            : ($isSelected
+                                ? 'border-gov-500 bg-gov-50 ring-2 ring-gov-500/30 shadow-sm dark:border-gov-500 dark:bg-gov-900/20'
+                                : ($day['saved']
+                                    ? 'border-emerald-300 bg-emerald-50/80 hover:border-emerald-400 dark:border-emerald-700/70 dark:bg-emerald-900/20'
+                                    : 'border-dashed border-surface-dim bg-surface-container-low/30 hover:border-gov-400 hover:bg-gov-50/60 dark:border-gray-700 dark:hover:bg-gray-800/60')) }}">
                 <div class="flex items-center justify-between gap-1">
                     <span class="text-[10px] font-bold uppercase tracking-wider text-secondary">{{ $day['date']->translatedFormat('D') }}</span>
                     @if ($day['is_today'])
                         <span class="rounded bg-gov-600 px-1 py-0.5 text-[8px] font-bold uppercase text-white">{{ __('training.attendance_today') }}</span>
+                    @elseif ($day['saved'])
+                        <span class="material-symbols-outlined text-[14px] text-emerald-600 dark:text-emerald-300"
+                              title="{{ __('training.attendance_saved_badge') }}" aria-hidden="true">check_circle</span>
                     @endif
                 </div>
                 <p class="mt-0.5 text-xl font-extrabold leading-none text-on-surface dark:text-gray-100">{{ $day['date']->format('d') }}</p>
                 <p class="mt-0.5 text-[9px] uppercase tracking-wide text-secondary">{{ $day['date']->translatedFormat('M Y') }}</p>
 
                 <div class="mt-1.5 border-t border-surface-dim/70 pt-1.5 dark:border-gray-700/70">
-                    <p class="text-[11px] font-extrabold {{ $day['saved'] ? 'text-emerald-700 dark:text-emerald-300' : 'text-secondary' }}">
-                        {{ $ratio }}
-                    </p>
-                    <p class="text-[8px] font-semibold uppercase tracking-wide text-secondary">
-                        {{ $day['saved'] ? __('training.attendance_present_label') : __('training.attendance_not_saved') }}
-                    </p>
-                    @if ($day['saved'] && ($day['absent'] > 0 || $day['excused'] > 0))
-                        <div class="mt-1 flex flex-wrap justify-center gap-1">
-                            @if ($day['absent'] > 0)
-                                <span class="rounded bg-red-100 px-1.5 py-0.5 text-[8px] font-bold text-red-700 dark:bg-red-900/40 dark:text-red-300">{{ $day['absent'] }} {{ __('training.attendance_mark_absent') }}</span>
-                            @endif
-                            @if ($day['excused'] > 0)
-                                <span class="rounded bg-amber-100 px-1.5 py-0.5 text-[8px] font-bold text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">{{ $day['excused'] }} {{ __('training.attendance_mark_excused') }}</span>
-                            @endif
-                        </div>
+                    @if ($isWeekend)
+                        <p class="text-[11px] font-extrabold text-secondary">{{ __('training.attendance_weekend_label') }}</p>
+                        <p class="text-[8px] font-semibold uppercase tracking-wide text-secondary">{{ __('training.attendance_no_presence') }}</p>
+                    @else
+                        <p class="text-[11px] font-extrabold {{ $day['saved'] ? 'text-emerald-700 dark:text-emerald-300' : 'text-secondary' }}">
+                            {{ $ratio }}
+                        </p>
+                        <p class="text-[8px] font-semibold uppercase tracking-wide text-secondary">
+                            {{ $day['saved'] ? __('training.attendance_present_label') : __('training.attendance_not_saved') }}
+                        </p>
+                        @if ($day['saved'] && ($day['absent'] > 0 || $day['excused'] > 0))
+                            <div class="mt-1 flex flex-wrap justify-center gap-1">
+                                @if ($day['absent'] > 0)
+                                    <span class="rounded bg-red-100 px-1.5 py-0.5 text-[8px] font-bold text-red-700 dark:bg-red-900/40 dark:text-red-300">{{ $day['absent'] }} {{ __('training.attendance_mark_absent') }}</span>
+                                @endif
+                                @if ($day['excused'] > 0)
+                                    <span class="rounded bg-amber-100 px-1.5 py-0.5 text-[8px] font-bold text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">{{ $day['excused'] }} {{ __('training.attendance_mark_excused') }}</span>
+                                @endif
+                            </div>
+                        @endif
                     @endif
                 </div>
             </a>
         @endforeach
     </div>
 </div>
+@endif
+
+{{-- Final results: unlocked once every formation day is saved --}}
+@if ($attendanceComplete && $resultsRoute)
+    <div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-300 bg-emerald-50/70 px-4 py-4 shadow-sm dark:border-emerald-800/50 dark:bg-emerald-900/15 sm:px-5">
+        <div class="flex min-w-0 items-center gap-3">
+            <span class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
+                <span class="material-symbols-outlined" aria-hidden="true">grading</span>
+            </span>
+            <div class="min-w-0">
+                <h2 class="text-sm font-extrabold text-on-surface dark:text-gray-100">{{ __('training.result_title') }}</h2>
+                <p class="mt-0.5 text-xs text-secondary">{{ __('training.results_unlocked_hint') }}</p>
+            </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            @if ($resultsComplete)
+                <span class="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-bold text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">
+                    <span class="material-symbols-outlined text-[14px]" aria-hidden="true">verified</span>
+                    {{ __('training.results_complete_badge') }}
+                </span>
+            @endif
+            <a href="{{ $resultsRoute }}"
+               class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50">
+                <span class="material-symbols-outlined text-base" aria-hidden="true">{{ $resultsComplete ? 'visibility' : 'edit_note' }}</span>
+                {{ $resultsComplete ? __('training.results_view_btn') : __('training.results_open_btn') }}
+            </a>
+        </div>
+    </div>
+@else
+    <div class="mb-5 flex items-start gap-2.5 rounded-2xl border border-dashed border-surface-dim bg-surface-container-lowest px-4 py-3 text-xs text-secondary dark:border-gray-700 dark:bg-gray-900/50">
+        <span class="material-symbols-outlined text-base text-secondary" aria-hidden="true">lock</span>
+        <span>{{ __('training.results_locked_hint') }}</span>
+    </div>
 @endif
 
 {{-- Details of the selected day: absent / justified people --}}
@@ -194,7 +246,11 @@
                                     <span class="ms-1 rounded bg-sky-100 px-1.5 py-0.5 text-[9px] font-bold uppercase text-sky-800 dark:bg-sky-900/40 dark:text-sky-300">{{ $person['company'] }}</span>
                                 @endif
                             </p>
-                            <p class="text-[11px] text-secondary" dir="ltr">CIN: {{ $person['cin'] ?: '—' }}</p>
+                            <p class="flex flex-wrap items-center gap-x-2 text-[11px] text-secondary" dir="ltr">
+                                <span>CIN: {{ $person['cin'] ?: '—' }}</span>
+                                <span class="text-secondary/60">·</span>
+                                <span>{{ __('training.attendance_phone') }}: {{ $person['phone'] ?: '—' }}</span>
+                            </p>
                             @if ($person['note'])
                                 <p class="mt-0.5 text-[11px] italic text-secondary">“{{ $person['note'] }}”</p>
                             @endif
@@ -242,7 +298,11 @@
                                             <span class="ms-1 rounded bg-sky-100 px-1.5 py-0.5 text-[9px] font-bold uppercase text-sky-800 dark:bg-sky-900/40 dark:text-sky-300">{{ $person['company'] }}</span>
                                         @endif
                                     </p>
-                                    <p class="mt-0.5 text-[11px] text-secondary" dir="ltr">CIN: {{ $person['cin'] ?: '—' }}</p>
+                                    <p class="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-secondary" dir="ltr">
+                                        <span>CIN: {{ $person['cin'] ?: '—' }}</span>
+                                        <span class="text-secondary/60">·</span>
+                                        <span>{{ __('training.attendance_phone') }}: {{ $person['phone'] ?: '—' }}</span>
+                                    </p>
                                 </div>
                             </div>
 
@@ -359,6 +419,34 @@
     </style>
 
     <script>
+        window.snapAttendanceDate = function (input) {
+            if (!input) return;
+
+            var allowed = [];
+            try {
+                allowed = JSON.parse(input.dataset.dates || '[]');
+            } catch (error) {
+                allowed = [];
+            }
+
+            // The date picker may still select a weekend: snap it to the
+            // closest real formation day before submitting.
+            if (input.value && allowed.length && allowed.indexOf(input.value) === -1) {
+                var picked = new Date(input.value + 'T00:00:00').getTime();
+                var closest = allowed[0];
+
+                allowed.forEach(function (value) {
+                    var current = Math.abs(new Date(value + 'T00:00:00').getTime() - picked);
+                    var best = Math.abs(new Date(closest + 'T00:00:00').getTime() - picked);
+                    if (current < best) closest = value;
+                });
+
+                input.value = closest;
+            }
+
+            input.form.submit();
+        };
+
         (function () {
             var rows = Array.prototype.slice.call(document.querySelectorAll('.attendance-row'));
             if (!rows.length) return;

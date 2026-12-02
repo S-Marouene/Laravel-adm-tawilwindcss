@@ -27,10 +27,9 @@
         <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
             @foreach ($sessions as $session)
                 @php
-                    $isOpen = ! $session->isCancelled() && ! $session->isCompleted() && now()->startOfDay()->betweenIncluded(
-                        $session->starts_at?->copy()->startOfDay() ?? now()->startOfDay(),
-                        $session->ends_at?->copy()->startOfDay() ?? $session->starts_at?->copy()->startOfDay() ?? now()->startOfDay()
-                    );
+                    // The sheet stays editable even outside the formation
+                    // dates; only a cancelled or closed formation is locked.
+                    $isOpen = ! $session->isCancelled() && ! $session->isCompleted();
                 @endphp
                 <a href="{{ route('formateur.sessions.show', $session) }}"
                    class="group rounded-2xl border border-surface-dim bg-surface-container-lowest p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-gov-400 hover:shadow-md dark:border-gray-700 dark:bg-gray-900/50 dark:hover:border-blue-500">
