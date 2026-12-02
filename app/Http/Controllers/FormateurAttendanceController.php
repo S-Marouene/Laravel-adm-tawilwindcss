@@ -52,6 +52,7 @@ class FormateurAttendanceController extends Controller
             'dates'      => $dates,
             'sheet'      => $sheet,
             'history'    => $history,
+            'calendar'   => $attendance->calendar($plannedSession, $sheet['summary']['total']),
             'canEdit'    => $this->sessionIsOpen($plannedSession),
             'backRoute'  => route('formateur.index'),
             'saveRoute'  => route('formateur.sessions.save', $plannedSession),

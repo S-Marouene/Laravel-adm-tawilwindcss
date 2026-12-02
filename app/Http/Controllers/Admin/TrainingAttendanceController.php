@@ -40,6 +40,7 @@ class TrainingAttendanceController extends Controller
             'dates'        => $dates,
             'sheet'        => $sheet,
             'history'      => $history,
+            'calendar'     => $attendance->calendar($plannedSession, $sheet['summary']['total']),
             'canEdit'      => auth()->user()->can(TrainingPlannedSession::PERM_EDIT),
             'backRoute'    => $plannedSession->isCentralized()
                 ? route('admin.training.planned.show', $plannedSession)

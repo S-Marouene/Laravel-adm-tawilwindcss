@@ -309,6 +309,15 @@ return [
     'attendance_admin_title'        => 'ورقة حضور الدورة',
     'attendance_admin_hint'         => 'يمكنك الاطلاع على الورقة التي يملأها المكوّن وتصحيحها.',
     'attendance_edit_sheet'         => 'فتح ورقة الحضور',
+    'attendance_calendar_title'     => 'تقويم الحضور',
+    'attendance_calendar_hint'      => 'يعرض كل يوم عدد الحاضرين. اضغط على اليوم لرؤية الغائبين وتعديل الورقة.',
+    'attendance_calendar_ratio'     => ':present/:total حاضر',
+    'attendance_absent_details'     => 'الغائبون وأصحاب الأعذار لهذا اليوم',
+    'attendance_no_absent'          => 'لا يوجد غائب ولا غياب بعذر في هذا اليوم.',
+    'attendance_details_not_saved'  => 'لم تُحفظ ورقة هذا اليوم بعد: الجميع حاضرون افتراضيًا.',
+    'attendance_calendar_open'      => 'فتح ورقة يوم :date',
+    'attendance_calendar_future'    => 'يوم قادم — ستُفتح الورقة في :date',
+    'attendance_present_label'      => 'حاضر',
 
     // ── Result ──
     'result_title'            => 'نتيجة التكوين',

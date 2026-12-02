@@ -241,6 +241,40 @@ class TrainingAttendanceService
         });
     }
 
+    /**
+     * Every formation day with its attendance totals.
+     *
+     * Days without saved rows are still listed (saved = false) so the
+     * calendar always reflects the whole formation, not only the days that
+     * were already filled.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    public function calendar(TrainingPlannedSession $session, ?int $total = null): Collection
+    {
+        $total ??= $this->officialRows($session)->count();
+
+        $records = TrainingPlannedAttendance::query()
+            ->where('training_planned_session_id', $session->id)
+            ->get(['attendance_date', 'status'])
+            ->groupBy(fn (TrainingPlannedAttendance $row) => $row->attendance_date->toDateString());
+
+        return $this->dates($session)->map(function (Carbon $day) use ($records, $total) {
+            $rows  = $records->get($day->toDateString(), collect());
+            $saved = $rows->isNotEmpty();
+
+            return [
+                'date'     => $day,
+                'total'    => $total,
+                'present'  => $saved ? $rows->where('status', TrainingPlannedAttendance::PRESENT)->count() : 0,
+                'absent'   => $saved ? $rows->where('status', TrainingPlannedAttendance::ABSENT)->count() : 0,
+                'excused'  => $saved ? $rows->where('status', TrainingPlannedAttendance::EXCUSED)->count() : 0,
+                'saved'    => $saved,
+                'is_today' => $day->isToday(),
+            ];
+        });
+    }
+
     /** Delete a whole day (full CRUD reset). */
     public function clear(TrainingPlannedSession $session, Carbon $date): int
     {

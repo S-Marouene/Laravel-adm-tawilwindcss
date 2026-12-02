@@ -1,6 +1,9 @@
 @php
     $people      = $sheet['people'];
     $summary     = $sheet['summary'];
+    $calendar    = $calendar ?? collect();
+    $selectedKey = $date->toDateString();
+    $nonPresent  = $people->filter(fn ($person) => in_array($person['status'], ['absent', 'excused'], true))->values();
     $dateIndex   = $dates->search(fn ($day) => $day->isSameDay($date));
     $previousDay = $dateIndex !== false && $dateIndex > 0 ? $dates[$dateIndex - 1] : null;
     $nextDay     = $dateIndex !== false && isset($dates[$dateIndex + 1]) ? $dates[$dateIndex + 1] : null;
@@ -90,6 +93,119 @@
         </span>
     @else
         <span class="rounded-full bg-surface-dim px-2.5 py-1 font-bold text-secondary dark:bg-gray-800 dark:text-gray-300">{{ __('training.attendance_not_saved') }}</span>
+    @endif
+</div>
+
+{{-- Calendar of every formation day --}}
+@if ($calendar->isNotEmpty())
+<div class="mb-5 rounded-2xl border border-surface-dim bg-surface-container-lowest shadow-sm dark:border-gray-700 dark:bg-gray-900/50">
+    <div class="flex flex-wrap items-center gap-2 border-b border-surface-dim px-4 py-3 dark:border-gray-700">
+        <span class="material-symbols-outlined text-primary" aria-hidden="true">calendar_month</span>
+        <div class="min-w-0">
+            <h2 class="text-sm font-bold text-on-surface dark:text-gray-100">{{ __('training.attendance_calendar_title') }}</h2>
+            <p class="mt-0.5 text-[11px] text-secondary">{{ __('training.attendance_calendar_hint') }}</p>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-2 gap-2 p-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+        @foreach ($calendar as $day)
+            @php
+                $isSelected = $day['date']->toDateString() === $selectedKey;
+                $isFuture   = $day['date']->isFuture();
+                $ratio      = $day['saved'] ? $day['present'] . '/' . $day['total'] : '—/' . $day['total'];
+            @endphp
+            <a href="{{ $dateRoute }}?date={{ $day['date']->toDateString() }}#attendance-details"
+               @if ($isFuture) aria-disabled="true" @endif
+               title="{{ $isFuture
+                    ? __('training.attendance_calendar_future', ['date' => $day['date']->format('d/m/Y')])
+                    : __('training.attendance_calendar_open', ['date' => $day['date']->format('d/m/Y')]) }}"
+               class="rounded-xl border p-2.5 text-center transition
+                      {{ $isFuture ? 'cursor-not-allowed opacity-55 pointer-events-none' : 'hover:-translate-y-0.5 hover:shadow-sm' }}
+                      {{ $isSelected
+                            ? 'border-gov-500 bg-gov-50 ring-2 ring-gov-500/30 dark:border-gov-500 dark:bg-gov-900/20'
+                            : 'border-surface-dim bg-surface-container-low/30 hover:bg-surface-container dark:border-gray-700 dark:hover:bg-gray-800/60' }}
+                      {{ (! $day['saved'] && ! $isSelected) ? 'border-dashed' : '' }}">
+                <div class="flex items-center justify-between gap-1">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-secondary">{{ $day['date']->translatedFormat('D') }}</span>
+                    @if ($day['is_today'])
+                        <span class="rounded bg-gov-600 px-1 py-0.5 text-[8px] font-bold uppercase text-white">{{ __('training.attendance_today') }}</span>
+                    @endif
+                </div>
+                <p class="mt-0.5 text-xl font-extrabold leading-none text-on-surface dark:text-gray-100">{{ $day['date']->format('d') }}</p>
+                <p class="mt-0.5 text-[9px] uppercase tracking-wide text-secondary">{{ $day['date']->translatedFormat('M Y') }}</p>
+
+                <div class="mt-1.5 border-t border-surface-dim/70 pt-1.5 dark:border-gray-700/70">
+                    <p class="text-[11px] font-extrabold {{ $day['saved'] ? 'text-emerald-700 dark:text-emerald-300' : 'text-secondary' }}">
+                        {{ $ratio }}
+                    </p>
+                    <p class="text-[8px] font-semibold uppercase tracking-wide text-secondary">
+                        {{ $day['saved'] ? __('training.attendance_present_label') : __('training.attendance_not_saved') }}
+                    </p>
+                    @if ($day['saved'] && ($day['absent'] > 0 || $day['excused'] > 0))
+                        <div class="mt-1 flex flex-wrap justify-center gap-1">
+                            @if ($day['absent'] > 0)
+                                <span class="rounded bg-red-100 px-1.5 py-0.5 text-[8px] font-bold text-red-700 dark:bg-red-900/40 dark:text-red-300">{{ $day['absent'] }} {{ __('training.attendance_mark_absent') }}</span>
+                            @endif
+                            @if ($day['excused'] > 0)
+                                <span class="rounded bg-amber-100 px-1.5 py-0.5 text-[8px] font-bold text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">{{ $day['excused'] }} {{ __('training.attendance_mark_excused') }}</span>
+                            @endif
+                        </div>
+                    @endif
+                </div>
+            </a>
+        @endforeach
+    </div>
+</div>
+@endif
+
+{{-- Details of the selected day: absent / justified people --}}
+<div id="attendance-details" class="mb-5 scroll-mt-24 rounded-2xl border border-surface-dim bg-surface-container-lowest shadow-sm dark:border-gray-700 dark:bg-gray-900/50">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-surface-dim px-4 py-3 dark:border-gray-700">
+        <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-red-500" aria-hidden="true">person_off</span>
+            <h2 class="text-sm font-bold text-on-surface dark:text-gray-100">{{ __('training.attendance_absent_details') }}</h2>
+            <span class="rounded-full bg-surface-dim px-2 py-0.5 text-[10px] font-bold text-secondary dark:bg-gray-800 dark:text-gray-300">{{ $nonPresent->count() }}</span>
+        </div>
+        <span class="text-[11px] font-semibold text-secondary" dir="ltr">{{ $date->format('d/m/Y') }}</span>
+    </div>
+
+    @if (! $sheet['saved'])
+        <p class="flex items-start gap-2 px-4 py-4 text-xs text-secondary">
+            <span class="material-symbols-outlined text-base text-amber-500" aria-hidden="true">info</span>
+            {{ __('training.attendance_details_not_saved') }}
+        </p>
+    @elseif ($nonPresent->isEmpty())
+        <p class="flex items-center gap-2 px-4 py-4 text-sm font-semibold text-emerald-700 dark:text-emerald-300">
+            <span class="material-symbols-outlined text-base" aria-hidden="true">check_circle</span>
+            {{ __('training.attendance_no_absent') }}
+        </p>
+    @else
+        <ul class="divide-y divide-surface-dim dark:divide-gray-800">
+            @foreach ($nonPresent as $person)
+                <li class="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+                    <div class="flex min-w-0 items-center gap-2.5">
+                        <div class="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-surface-container text-xs font-extrabold text-primary dark:bg-gray-800 dark:text-blue-300">
+                            {{ mb_strtoupper(mb_substr($person['name'] ?: '?', 0, 1)) }}
+                        </div>
+                        <div class="min-w-0">
+                            <p class="truncate text-sm font-bold text-on-surface dark:text-gray-100">
+                                {{ $person['name'] }}
+                                @if ($person['company'])
+                                    <span class="ms-1 rounded bg-sky-100 px-1.5 py-0.5 text-[9px] font-bold uppercase text-sky-800 dark:bg-sky-900/40 dark:text-sky-300">{{ $person['company'] }}</span>
+                                @endif
+                            </p>
+                            <p class="text-[11px] text-secondary" dir="ltr">CIN: {{ $person['cin'] ?: '—' }}</p>
+                            @if ($person['note'])
+                                <p class="mt-0.5 text-[11px] italic text-secondary">“{{ $person['note'] }}”</p>
+                            @endif
+                        </div>
+                    </div>
+                    <span class="rounded-full px-2.5 py-1 text-[10px] font-bold {{ $person['status'] === 'absent' ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300' }}">
+                        {{ $person['status'] === 'absent' ? __('training.attendance_mark_absent') : __('training.attendance_mark_excused') }}
+                    </span>
+                </li>
+            @endforeach
+        </ul>
     @endif
 </div>
 

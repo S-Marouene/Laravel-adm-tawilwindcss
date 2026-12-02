@@ -335,7 +335,12 @@ test('a trainer cannot mark a future day and an admin can read the saved sheet',
         ->assertOk()
         ->assertSee(__('training.attendance_sheet_title'))
         ->assertSee('Attendance Person')
-        ->assertSee(__('training.attendance_mark_absent'));
+        ->assertSee(__('training.attendance_mark_absent'))
+        ->assertSee(__('training.attendance_calendar_title'))
+        ->assertSee(__('training.attendance_absent_details'))
+        ->assertSee('0/1')
+        ->assertSee('—/1')
+        ->assertSee('Urgent');
 
     expect($session->trainerAccounts()->count())->toBe(1);
 });
