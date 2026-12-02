@@ -256,6 +256,89 @@ class TrainingController extends Controller
     }
 
     // =========================================================================
+    // Payment — upload proof of payment (bank transfer)
+    // =========================================================================
+
+    public function uploadPaymentProof(Request $request, TrainingRequest $trainingRequest): RedirectResponse
+    {
+        if ($trainingRequest->user_id !== auth()->id()) abort(403);
+
+        if (! $trainingRequest->isPaymentPending()) {
+            return back()->withErrors(['payment' => __('training.payment_not_pending')]);
+        }
+
+        $validated = $request->validate([
+            'payment_proof'     => ['required', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:5120'],
+            'payment_reference' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        // Uploading a bank receipt implies the bank-transfer method.
+        $trainingRequest->documents()
+            ->where('document_key', TrainingRequest::DOC_PAYMENT_PROOF)
+            ->where('status', '!=', 'archived')
+            ->update(['status' => 'archived']);
+
+        $file = $request->file('payment_proof');
+        $path = $file->store("training-payments/{$trainingRequest->id}", 'local');
+
+        TrainingDocument::create([
+            'training_request_id' => $trainingRequest->id,
+            'document_type_id'    => null,
+            'document_key'        => TrainingRequest::DOC_PAYMENT_PROOF,
+            'participant_id'      => null,
+            'file_path'           => $path,
+            'original_name'       => $file->getClientOriginalName(),
+            'mime_type'           => $file->getMimeType(),
+            'size'                => $file->getSize(),
+            'status'              => 'uploaded',
+        ]);
+
+        $trainingRequest->update([
+            'payment_method'            => TrainingRequest::PAYMENT_METHOD_BANK_TRANSFER,
+            'payment_reference'         => $validated['payment_reference'] ?? $trainingRequest->payment_reference,
+            'payment_proof_uploaded_at' => now(),
+        ]);
+
+        $trainingRequest->logEvent('payment_proof_uploaded', null, [
+            'file'      => $file->getClientOriginalName(),
+            'reference' => $validated['payment_reference'] ?? null,
+            'method'    => TrainingRequest::PAYMENT_METHOD_BANK_TRANSFER,
+        ]);
+
+        DossierNotifier::notify($trainingRequest, 'payment_proof_uploaded', 'admin', Service::SERVICE_TRAINING);
+
+        return redirect()->route('training.show', $trainingRequest)
+            ->with('success', __('training.payment_proof_uploaded'));
+    }
+
+    // =========================================================================
+    // Payment — remove the uploaded proof (before confirmation)
+    // =========================================================================
+
+    public function removePaymentProof(TrainingRequest $trainingRequest): RedirectResponse
+    {
+        if ($trainingRequest->user_id !== auth()->id()) abort(403);
+
+        if (! $trainingRequest->isPaymentPending()) {
+            return back()->withErrors(['payment' => __('training.payment_not_pending')]);
+        }
+
+        $trainingRequest->documents()
+            ->where('document_key', TrainingRequest::DOC_PAYMENT_PROOF)
+            ->where('status', '!=', 'archived')
+            ->update(['status' => 'archived']);
+
+        $trainingRequest->update([
+            'payment_proof_uploaded_at' => null,
+            'payment_method'            => null,
+        ]);
+        $trainingRequest->logEvent('payment_proof_removed');
+
+        return redirect()->route('training.show', $trainingRequest)
+            ->with('success', __('training.payment_proof_removed'));
+    }
+
+    // =========================================================================
     // Targeted correction — show
     // =========================================================================
 

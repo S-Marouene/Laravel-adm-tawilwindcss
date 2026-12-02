@@ -36,8 +36,15 @@ class TrainingRequest extends Model
     public const DOC_CIN_FRONT       = 'cin_front';
     public const DOC_CIN_BACK        = 'cin_back';
     public const DOC_OLD_CERTIFICATE = 'old_certificate';
+    // Proof of payment uploaded by the applicant (bank transfer receipt…).
+    public const DOC_PAYMENT_PROOF   = 'payment_proof';
     // Legacy key kept only so older labels still resolve.
     public const DOC_CIN             = 'cin';
+
+    // Payment methods offered once the request is approved.
+    public const PAYMENT_METHOD_BANK_TRANSFER = 'bank_transfer';
+    public const PAYMENT_METHOD_OFFICE        = 'office';
+    public const PAYMENT_METHOD_ONLINE        = 'online';
 
     // Depositor type: real person vs society enrolling several people
     public const DEPOSITOR_INDIVIDUAL = 'individual';
@@ -89,7 +96,8 @@ class TrainingRequest extends Model
         'training_type', 'training_kind', 'notes', 'planned_session_id',
         // Payment
         'fee_amount', 'receipt_number', 'paid_at',
-        'payment_method', 'payment_online_ref',
+        'payment_method', 'payment_online_ref', 'payment_reference',
+        'payment_proof_uploaded_at', 'payment_proof_verified_at', 'payment_proof_verified_by',
         // Schedule
         'training_start_date', 'training_start_time', 'training_duration_days',
         // Result
@@ -109,6 +117,8 @@ class TrainingRequest extends Model
         'training_duration_days' => 'integer',
         'fee_amount'             => 'decimal:3',
         'paid_at'                => 'datetime',
+        'payment_proof_uploaded_at' => 'datetime',
+        'payment_proof_verified_at' => 'datetime',
         'training_start_date'    => 'date',
         'training_start_time'    => 'datetime:H:i',
         'result_at'              => 'datetime',
@@ -272,6 +282,89 @@ class TrainingRequest extends Model
         return $this->paid_at !== null && $this->receipt_number !== null;
     }
 
+    // -----------------------------------------------------------------------
+    // Payment method / proof helpers
+    // -----------------------------------------------------------------------
+
+    public function isBankTransfer(): bool
+    {
+        return $this->payment_method === self::PAYMENT_METHOD_BANK_TRANSFER;
+    }
+
+    public function isOfficePayment(): bool
+    {
+        return $this->payment_method === self::PAYMENT_METHOD_OFFICE;
+    }
+
+    public function isOnlinePayment(): bool
+    {
+        return $this->payment_method === self::PAYMENT_METHOD_ONLINE;
+    }
+
+    public function paymentMethodLabel(): ?string
+    {
+        return match ($this->payment_method) {
+            self::PAYMENT_METHOD_BANK_TRANSFER => __('training.payment_method_bank_transfer'),
+            self::PAYMENT_METHOD_OFFICE        => __('training.payment_method_office'),
+            self::PAYMENT_METHOD_ONLINE        => __('training.payment_method_online'),
+            default                            => null,
+        };
+    }
+
+    /** Active (non archived) proof-of-payment documents. */
+    public function paymentProofs()
+    {
+        $documents = $this->relationLoaded('documents')
+            ? $this->documents
+            : $this->documents()->get();
+
+        return $documents
+            ->where('document_key', self::DOC_PAYMENT_PROOF)
+            ->where('status', '!=', 'archived')
+            ->sortByDesc('created_at')
+            ->values();
+    }
+
+    public function latestPaymentProof(): ?TrainingDocument
+    {
+        return $this->paymentProofs()->first();
+    }
+
+    public function hasPaymentProof(): bool
+    {
+        return $this->paymentProofs()->isNotEmpty();
+    }
+
+    public function isPaymentProofVerified(): bool
+    {
+        return $this->payment_proof_verified_at !== null;
+    }
+
+    /** Bank details shown to applicants for the bank-transfer method. */
+    public static function bankDetails(): array
+    {
+        $value = function (string $key, string $configKey): string {
+            $setting = setting($key);
+            if ($setting !== null && $setting !== '') {
+                return (string) $setting;
+            }
+
+            return (string) config($configKey, '');
+        };
+
+        return [
+            'name'           => $value('training_bank_name', 'training.bank.name'),
+            'account_holder' => $value('training_bank_account_holder', 'training.bank.account_holder'),
+            'rib'            => $value('training_bank_rib', 'training.bank.rib'),
+            'agency'         => $value('training_bank_agency', 'training.bank.agency'),
+        ];
+    }
+
+    public static function onlinePaymentEnabled(): bool
+    {
+        return (bool) setting('training_payment_online_enabled', config('training.online_payment_enabled', false));
+    }
+
     public function hasCertificate(): bool
     {
         return $this->cert_status !== null;
@@ -426,6 +519,7 @@ class TrainingRequest extends Model
             str_starts_with($key, self::DOC_OLD_CERTIFICATE) => __('training.doc_old_certificate'),
             str_starts_with($key, self::DOC_CIN_FRONT)       => __('training.doc_cin_front'),
             str_starts_with($key, self::DOC_CIN_BACK)        => __('training.doc_cin_back'),
+            str_starts_with($key, self::DOC_PAYMENT_PROOF)   => __('training.payment_proof_document'),
             default                                          => __('training.doc_cin'),
         };
     }

@@ -24,6 +24,8 @@ return [
     'settings_seo_desc' => 'Optimisation pour les moteurs de recherche',
     'settings_mail' => 'Email',
     'settings_mail_desc' => 'Configuration du serveur SMTP pour l\'envoi d\'emails',
+    'settings_training_payment' => 'Paiement des formations',
+    'settings_training_payment_desc' => 'Coordonnées bancaires et paiement en ligne des frais de formation',
     'settings_updated' => 'Paramètres mis à jour avec succès.',
 
     // Traductions (dictionnaire FR / AR / EN en base de données)

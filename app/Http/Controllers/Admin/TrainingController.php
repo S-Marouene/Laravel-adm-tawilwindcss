@@ -215,7 +215,7 @@ class TrainingController extends Controller
         AdminScope::authorizeService(Service::SERVICE_TRAINING);
         AdminScope::authorize($trainingRequest);
 
-        if ($trainingRequest->status !== TrainingRequest::STATUS_UNDER_CONSULTATION) {
+        if (! in_array($trainingRequest->status, [TrainingRequest::STATUS_COMPLETED, TrainingRequest::STATUS_UNDER_CONSULTATION])) {
             return back()->withErrors(['status' => 'Cannot approve this request from its current status.']);
         }
 
@@ -247,22 +247,50 @@ class TrainingController extends Controller
             return back()->withErrors(['status' => 'Payment can only be recorded for an approved request.']);
         }
 
-        $validated = $request->validate([
-            'fee_amount'     => ['required', 'numeric', 'min:0'],
-            'receipt_number' => ['required', 'string', 'max:50'],
-        ]);
+        $hasProof = $trainingRequest->hasPaymentProof();
+
+        if ($hasProof) {
+            // Bank transfer: the uploaded proof is the receipt — the admin only
+            // verifies it. Fee/receipt stay optional and fall back to defaults.
+            $validated = $request->validate([
+                'fee_amount'     => ['nullable', 'numeric', 'min:0'],
+                'receipt_number' => ['nullable', 'string', 'max:50'],
+            ]);
+
+            $fee     = $validated['fee_amount'] ?? $trainingRequest->fee_amount ?? $trainingRequest->computedFee();
+            $receipt = $validated['receipt_number']
+                ?? $trainingRequest->receipt_number
+                ?? $trainingRequest->payment_reference
+                ?? ('VIR-' . $trainingRequest->id);
+            $method  = TrainingRequest::PAYMENT_METHOD_BANK_TRANSFER;
+        } else {
+            // Office payment: the agent enters the real fee and the receipt
+            // number handed to the applicant.
+            $validated = $request->validate([
+                'fee_amount'     => ['required', 'numeric', 'min:0'],
+                'receipt_number' => ['required', 'string', 'max:50'],
+            ]);
+
+            $fee     = $validated['fee_amount'];
+            $receipt = $validated['receipt_number'];
+            $method  = TrainingRequest::PAYMENT_METHOD_OFFICE;
+        }
 
         $trainingRequest->update([
-            'fee_amount'     => $validated['fee_amount'],
-            'receipt_number' => $validated['receipt_number'],
-            'paid_at'        => $trainingRequest->paid_at ?? now(),
-            'payment_method' => 'office',
-            'status'         => TrainingRequest::STATUS_PAYMENT_CONFIRMED,
+            'fee_amount'                => $fee,
+            'receipt_number'            => $receipt,
+            'paid_at'                   => $trainingRequest->paid_at ?? now(),
+            'payment_method'            => $method,
+            'payment_proof_verified_at' => $hasProof ? now() : $trainingRequest->payment_proof_verified_at,
+            'payment_proof_verified_by' => $hasProof ? auth()->id() : $trainingRequest->payment_proof_verified_by,
+            'status'                    => TrainingRequest::STATUS_PAYMENT_CONFIRMED,
         ]);
 
         $trainingRequest->logEvent('payment_recorded', null, [
-            'fee_amount'     => $validated['fee_amount'],
-            'receipt_number' => $validated['receipt_number'],
+            'fee_amount'     => $fee,
+            'receipt_number' => $receipt,
+            'payment_method' => $method,
+            'proof_verified' => $hasProof,
         ]);
 
         DossierNotifier::notify($trainingRequest, 'payment_confirmed', 'user', Service::SERVICE_TRAINING);
@@ -649,5 +677,24 @@ class TrainingController extends Controller
         abort_unless(\Storage::disk('local')->exists($trainingDocument->file_path), 404);
 
         return \Storage::disk('local')->download($trainingDocument->file_path, $trainingDocument->original_name);
+    }
+
+    /**
+     * Inline preview (images / PDF) of an uploaded document — used for the
+     * payment proof uploaded by the applicant.
+     */
+    public function previewDocument(TrainingDocument $trainingDocument)
+    {
+        $this->authorize('view training');
+        AdminScope::authorizeService(Service::SERVICE_TRAINING);
+        AdminScope::authorize($trainingDocument->trainingRequest);
+
+        $allowed = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf'];
+        abort_unless(in_array($trainingDocument->mime_type, $allowed, true), 404);
+
+        $path = \Storage::disk('local')->path($trainingDocument->file_path);
+        abort_unless(is_file($path), 404);
+
+        return response()->file($path, ['Content-Type' => $trainingDocument->mime_type]);
     }
 }

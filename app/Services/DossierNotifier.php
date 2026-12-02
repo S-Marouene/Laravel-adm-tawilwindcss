@@ -636,10 +636,31 @@ class DossierNotifier
             ],
             'payment_pending' => [
                 'Demande approuvée — paiement requis',
-                "Votre demande de formation {$ref} a été approuvée. Veuillez vous présenter à l'administration pour régler les frais de formation.",
+                "Votre demande de formation {$ref} a été approuvée. Choisissez votre mode de paiement (virement bancaire, paiement au bureau ou paiement en ligne) depuis votre espace.",
                 'مقبول — الرجاء أداء معلوم التكوين',
-                "تم قبول طلب التكوين {$ref}. يرجى التوجه إلى الإدارة لأداء معلوم التكوين.",
+                "تم قبول طلب التكوين {$ref}. يرجى اختيار طريقة الدفع (تحويل بنكي، الدفع بالمكتب أو الدفع عبر الإنترنت) من فضائك.",
                 'success',
+            ],
+            'payment_method_selected' => [
+                'Mode de paiement choisi',
+                "Le mode de paiement de la formation {$ref} a été enregistré.",
+                'تم اختيار طريقة الدفع',
+                "تم تسجيل طريقة دفع معلوم التكوين للطلب {$ref}.",
+                'info',
+            ],
+            'payment_proof_uploaded' => [
+                'Justificatif de paiement reçu',
+                "Le demandeur a téléversé un justificatif de paiement pour la formation {$ref}. Veuillez le vérifier et confirmer le paiement.",
+                'تم استلام إثبات الدفع',
+                "قام صاحب الطلب برفع إثبات دفع معلوم التكوين {$ref}. يرجى التحقق منه وتأكيد الدفع.",
+                'warning',
+            ],
+            'payment_proof_removed' => [
+                'Justificatif de paiement retiré',
+                "Le demandeur a retiré le justificatif de paiement de la formation {$ref}.",
+                'تم حذف إثبات الدفع',
+                "قام صاحب الطلب بحذف إثبات دفع معلوم التكوين {$ref}.",
+                'info',
             ],
             'payment_confirmed' => [
                 'Paiement confirmé',

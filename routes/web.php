@@ -276,6 +276,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/training/{trainingRequest}/step2', [TrainingController::class, 'storeStep2'])->name('training.step2.store');
     Route::get('/training/{trainingRequest}/step3', [TrainingController::class, 'showStep3'])->name('training.step3.show');
     Route::post('/training/{trainingRequest}/step3', [TrainingController::class, 'storeStep3'])->name('training.step3.store');
+    // Payment (after approval — bank transfer proof)
+    Route::post('/training/{trainingRequest}/payment/proof', [TrainingController::class, 'uploadPaymentProof'])->name('training.payment.proof');
+    Route::delete('/training/{trainingRequest}/payment/proof', [TrainingController::class, 'removePaymentProof'])->name('training.payment.proof.destroy');
     Route::post('/training/{trainingRequest}/resubmit', [TrainingController::class, 'resubmit'])->name('training.resubmit');
     Route::get('/training/documents/{trainingDocument}/download', [TrainingController::class, 'downloadDocument'])->name('training.documents.download');
     Route::get('/training/documents/{trainingDocument}/preview', [TrainingController::class, 'previewDocument'])->name('training.documents.preview');

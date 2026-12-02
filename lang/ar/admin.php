@@ -24,6 +24,8 @@ return [
     'settings_seo_desc' => 'تحسين محركات البحث',
     'settings_mail' => 'البريد الإلكتروني',
     'settings_mail_desc' => 'إعدادات خادم SMTP لإرسال البريد الإلكتروني',
+    'settings_training_payment' => 'دفع معاليم التكوين',
+    'settings_training_payment_desc' => 'المعطيات البنكية والدفع عبر الإنترنت لمعاليم التكوين',
     'settings_updated' => 'تم تحديث الإعدادات بنجاح.',
 
     // الترجمة (قاموس فرنسي / عربي / إنجليزي في قاعدة البيانات)

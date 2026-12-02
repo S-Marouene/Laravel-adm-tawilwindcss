@@ -24,6 +24,8 @@ return [
     'settings_seo_desc' => 'Search engine optimization',
     'settings_mail' => 'Email',
     'settings_mail_desc' => 'SMTP server configuration for sending emails',
+    'settings_training_payment' => 'Training payment',
+    'settings_training_payment_desc' => 'Bank details and online payment for training fees',
     'settings_updated' => 'Settings updated successfully.',
 
     // Translations (FR / AR / EN dictionary in the database)

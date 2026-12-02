@@ -225,6 +225,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified', 'admin']
     Route::put('training/{trainingRequest}/certificate', [AdminTrainingController::class, 'updateCertificate'])->name('training.certificate.update');
     Route::delete('training/{trainingRequest}/certificate', [AdminTrainingController::class, 'revokeCertificate'])->name('training.certificate.destroy');
     Route::get('training/documents/{trainingDocument}/download', [AdminTrainingController::class, 'downloadDocument'])->name('training.documents.download');
+    Route::get('training/documents/{trainingDocument}/preview', [AdminTrainingController::class, 'previewDocument'])->name('training.documents.preview');
     Route::resource('training', AdminTrainingController::class)
         ->only(['index', 'show'])
         ->parameters(['training' => 'trainingRequest']);
